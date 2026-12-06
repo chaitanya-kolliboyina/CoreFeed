@@ -17,6 +17,35 @@ export interface ReleaseEntry {
  */
 export const PUBLIC_RELEASES: ReleaseEntry[] = [
   {
+    version: "v1.2.0",
+    date: "December 7, 2026",
+    title: "Tech-First Feed Curation, Core vs. Learning Focus & 19 New Engineering Blogs",
+    summary:
+      "CoreFeed now puts deep engineering and research articles first, gives every feed tab its own distinct curation, adds a 1-click Core Stack vs. Skills to Learn switch, and expands the catalog with 19 premier tech blogs.",
+    changes: [
+      {
+        category: "New",
+        text: "All Tech / Core Stack / Skills to Learn toggle in the feed bar, paired with clear Core and Learning badges on article cards.",
+      },
+      {
+        category: "New",
+        text: "19 newly verified engineering and research blogs including ClickHouse, Tailscale, Fly.io, PlanetScale, Datadog, AWS Architecture, Google Research, BAIR, SemiAnalysis, Shopify, Grab, Jane Street, InfoQ, and Lobsters Tech.",
+      },
+      {
+        category: "Improved",
+        text: "Engineering deep dives and technical posts now consistently outrank funding/investment headlines and PR wire updates, with stricter variety so no single source dominates your feed.",
+      },
+      {
+        category: "Improved",
+        text: "Daily Briefing, For You, Popular, and Deep Dives now each deliver distinct, fresh selections tailored to their purpose.",
+      },
+      {
+        category: "Fixed",
+        text: "Removed pop-psychology tabloid feeds so Neuroscience & Psychology stays focused on genuine scientific publications.",
+      },
+    ],
+  },
+  {
     version: "v1.1.1",
     date: "December 7, 2026",
     title: "Email & Password Accounts, OAuth Linking & Smoother Updates",

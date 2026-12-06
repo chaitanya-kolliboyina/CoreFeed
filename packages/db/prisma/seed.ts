@@ -11,6 +11,8 @@ const BROKEN_FEED_URLS = [
   'https://stripe.com/blog/engineering/rss',
   'https://github.blog/category/engineering/feed/',
   'https://semiengineering.com/feed/',
+  // Removed pop-psychology clickbait tabloid feed (replaced by Neuroscience News, ScienceDaily Mind & Brain, Quanta & arXiv)
+  'https://www.psypost.org/feed/',
 ];
 
 interface SeedSource {
@@ -210,6 +212,158 @@ const VERIFIED_SOURCES: SeedSource[] = [
   // =========================================================================
   // Distributed Systems, Backend, AI, RecSys, Security & Web
   // =========================================================================
+  {
+    name: 'SemiAnalysis',
+    siteUrl: 'https://www.semianalysis.com/',
+    feedUrl: 'https://www.semianalysis.com/feed',
+    region: 'US',
+    tags: ['semiconductors', 'ai-accelerators', 'hpc-gpu', 'datacenters-hosting', 'lithography-fab'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'ClickHouse Engineering',
+    siteUrl: 'https://clickhouse.com/blog',
+    feedUrl: 'https://clickhouse.com/rss.xml',
+    region: 'Europe',
+    tags: ['databases', 'system-design', 'backend', 'hpc-gpu'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Tailscale Blog',
+    siteUrl: 'https://tailscale.com/blog',
+    feedUrl: 'https://tailscale.com/blog/index.xml',
+    region: 'US',
+    tags: ['networking-kernels', 'security', 'system-design', 'devops'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Fly.io Engineering',
+    siteUrl: 'https://fly.io/blog/',
+    feedUrl: 'https://fly.io/blog/feed.xml',
+    region: 'US',
+    tags: ['datacenters-hosting', 'networking-kernels', 'system-design', 'rust'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'PlanetScale Blog',
+    siteUrl: 'https://planetscale.com/blog',
+    feedUrl: 'https://planetscale.com/blog/rss.xml',
+    region: 'US',
+    tags: ['databases', 'backend', 'system-design'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Datadog Engineering',
+    siteUrl: 'https://www.datadoghq.com/blog/engineering/',
+    feedUrl: 'https://www.datadoghq.com/blog/engineering/index.xml',
+    region: 'US',
+    tags: ['system-design', 'devops', 'networking-kernels', 'databases'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'AWS Architecture Blog',
+    siteUrl: 'https://aws.amazon.com/blogs/architecture/',
+    feedUrl: 'https://aws.amazon.com/blogs/architecture/feed/',
+    region: 'US',
+    tags: ['system-design', 'datacenters-hosting', 'devops', 'ai-ml'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Google Research Blog',
+    siteUrl: 'https://research.google/blog/',
+    feedUrl: 'https://research.google/blog/rss/',
+    region: 'US',
+    tags: ['ai-ml', 'llm-inference', 'multimodal-ai', 'quantum-computing', 'computational-biology'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'BAIR (UC Berkeley AI)',
+    siteUrl: 'https://bair.berkeley.edu/blog/',
+    feedUrl: 'https://bair.berkeley.edu/blog/feed.xml',
+    region: 'US',
+    tags: ['ai-ml', 'agentic-ai', 'robotics', 'llm-inference'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Simon Willison Weblog',
+    siteUrl: 'https://simonwillison.net/',
+    feedUrl: 'https://simonwillison.net/atom/everything/',
+    region: 'Global',
+    tags: ['agentic-ai', 'llm-inference', 'ai-ml', 'databases', 'backend'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Sebastian Raschka (Ahead of AI)',
+    siteUrl: 'https://magazine.sebastianraschka.com/',
+    feedUrl: 'https://magazine.sebastianraschka.com/feed',
+    region: 'Global',
+    tags: ['ai-ml', 'llm-inference', 'agentic-ai', 'ai-evals-safety'],
+    hasFullFeed: false,
+  },
+  {
+    name: "Lilian Weng (Lil'Log)",
+    siteUrl: 'https://lilianweng.github.io/',
+    feedUrl: 'https://lilianweng.github.io/index.xml',
+    region: 'US',
+    tags: ['ai-ml', 'agentic-ai', 'llm-inference', 'ai-evals-safety'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Shopify Engineering',
+    siteUrl: 'https://shopify.engineering/',
+    feedUrl: 'https://shopify.engineering/blog.atom',
+    region: 'Global',
+    tags: ['backend', 'system-design', 'databases', 'frontend'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Grab Engineering',
+    siteUrl: 'https://engineering.grab.com/',
+    feedUrl: 'https://engineering.grab.com/feed.xml',
+    region: 'China & Asia',
+    tags: ['backend', 'system-design', 'recsys', 'mobile', 'ai-ml'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'High Scalability',
+    siteUrl: 'https://highscalability.com/',
+    feedUrl: 'https://highscalability.com/rss/',
+    region: 'Global',
+    tags: ['system-design', 'databases', 'datacenters-hosting', 'backend'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Jane Street Tech Blog',
+    siteUrl: 'https://blog.janestreet.com/',
+    feedUrl: 'https://blog.janestreet.com/feed.xml',
+    region: 'US',
+    tags: ['networking-kernels', 'system-design', 'mathematics', 'semiconductors'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'MIT News AI & Computing',
+    siteUrl: 'https://news.mit.edu/topic/artificial-intelligence2',
+    feedUrl: 'https://news.mit.edu/topic/mitartificial-intelligence2-rss.xml',
+    region: 'US',
+    tags: ['ai-ml', 'robotics', 'semiconductors', 'neuroscience', 'quantum-computing'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Lobsters Tech',
+    siteUrl: 'https://lobste.rs/',
+    feedUrl: 'https://lobste.rs/rss',
+    region: 'Global',
+    tags: ['networking-kernels', 'rust', 'databases', 'security', 'system-design', 'backend'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'InfoQ Architecture',
+    siteUrl: 'https://www.infoq.com/architecture-design/',
+    feedUrl: 'https://feed.infoq.com/architecture-design/',
+    region: 'Global',
+    tags: ['system-design', 'backend', 'devops', 'ai-ml', 'datacenters-hosting'],
+    hasFullFeed: false,
+  },
   {
     name: 'Cloudflare Blog',
     siteUrl: 'https://blog.cloudflare.com/',
@@ -551,14 +705,6 @@ const VERIFIED_SOURCES: SeedSource[] = [
     hasFullFeed: false,
   },
   {
-    name: 'PsyPost',
-    siteUrl: 'https://www.psypost.org/',
-    feedUrl: 'https://www.psypost.org/feed/',
-    region: 'Global',
-    tags: ['psychology-cognitive', 'neuroscience'],
-    hasFullFeed: false,
-  },
-  {
     name: 'ScienceDaily Mind & Brain',
     siteUrl: 'https://www.sciencedaily.com/news/mind_brain/',
     feedUrl: 'https://www.sciencedaily.com/rss/mind_brain.xml',
@@ -656,17 +802,19 @@ async function main() {
   }
   console.log(`Synced ${tagMap.size} taxonomy sub-topics across 20 domains.`);
 
-  // 2. Clean up broken empty sources
+  // 2. Clean up broken / removed sources (including PsyPost pop-psych clickbait)
   const brokenSources = await prisma.source.findMany({
     where: { feedUrl: { in: BROKEN_FEED_URLS } },
     include: { _count: { select: { posts: true } } },
   });
   for (const broken of brokenSources) {
-    if (broken._count.posts === 0) {
+    const forceRemove = broken.feedUrl.includes('psypost.org');
+    if (broken._count.posts === 0 || forceRemove) {
+      await prisma.post.deleteMany({ where: { sourceId: broken.id } });
       await prisma.sourceTag.deleteMany({ where: { sourceId: broken.id } });
       await prisma.userSource.deleteMany({ where: { sourceId: broken.id } });
       await prisma.source.delete({ where: { id: broken.id } });
-      console.log(`Removed broken empty source: ${broken.name}`);
+      console.log(`Removed source: ${broken.name}`);
     }
   }
 

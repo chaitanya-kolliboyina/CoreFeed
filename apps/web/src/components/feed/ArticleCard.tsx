@@ -145,6 +145,11 @@ export default function ArticleCard({
             <span>{formatRelativeTime(post.publishedAt)}</span>
             <span className="text-slate-600">·</span>
             <span>{getReadMinutes(post.wordCount)}</span>
+            {post.matchesCoreGoal && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-300 bg-sky-500/10 border border-sky-500/20 px-1.5 py-0.5 rounded-md">
+                Core Stack
+              </span>
+            )}
             {post.matchesLearningGoal && (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-md">
                 <GraduationCap className="w-3 h-3" /> Learning
@@ -323,12 +328,17 @@ export default function ArticleCard({
 
         {/* Top badges */}
         <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+          {post.matchesCoreGoal && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-300 bg-black/75 backdrop-blur-md border border-sky-500/30 px-2 py-0.5 rounded-full">
+              Core
+            </span>
+          )}
           {post.matchesLearningGoal && (
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300 bg-black/75 backdrop-blur-md border border-emerald-500/30 px-2 py-0.5 rounded-full">
               <GraduationCap className="w-3 h-3" /> Learning
             </span>
           )}
-          {isCrossDomain && (
+          {isCrossDomain && !post.matchesCoreGoal && (
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-300 bg-black/75 backdrop-blur-md border border-indigo-500/30 px-2 py-0.5 rounded-full">
               <GitBranch className="w-3 h-3" /> Bridge
             </span>

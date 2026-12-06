@@ -6,6 +6,18 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-07 — v1.2.0 (Tech-First Ranking, Core vs. Learning Focus, Distinct Tabs & 19 New Engineering Blogs)
+* **Root Cause Analysis (Feed Quality & Static Tabs)**:
+  * High-frequency news/PR/pop-psychology sites (`PsyPost`, `CleanTechnica`, `Ars Technica`, `Quantum Computing Report`, `OilPrice`) published 10–25 blurbs/48h and saturated the `take: 160` newest-first candidate window, starving weekly engineering blogs.
+  * `Popular` fell back to `publishedAt DESC` when engagement counts were zero, and `Daily Briefing` simply sliced the top 8 items of `For You`, causing all three tabs to display the same articles.
+  * Corporate investment/funding/contract announcements and pop-psych clickbait outranked deep engineering posts solely due to fresher timestamps.
+* **Fixes & Upgrades**:
+  * Created `apps/web/src/lib/contentSignal.ts` (`evaluateContentSignal`, `classifySourceTier`) to strongly boost engineering/research sources and technical depth while demoting VC funding/PR/pop-culture fluff (keeping them searchable without hijacking engineering feeds).
+  * Upgraded `apps/web/src/lib/feed.ts` with 6-day freshness half-life, balanced Core Stack + Skills-to-Learn interleaving, 2-hour rolling unread rotation, strict max-1-per-source cap in top 10, and dedicated `buildDailyBriefing()` + `rankPopularPosts()` functions.
+  * Upgraded `/api/feed` and `/feed` SSR to pull a balanced 3-pool candidate set (Core + Learning + Global) in parallel and accept `focus=all|core|learning`.
+  * Added **All Tech | Core Stack | Skills to Learn** focus toggle in `FeedView.tsx` and crisp **Core** / **Learning** badges in `ArticleCard.tsx`.
+  * Removed `PsyPost` (and purged its existing posts) and added **19 live-verified premier engineering & AI research blogs** (ClickHouse, Tailscale, Fly.io, PlanetScale, Datadog, AWS Architecture, Google Research, BAIR, Simon Willison, Sebastian Raschka, Lilian Weng, Shopify, Grab, High Scalability, Jane Street, MIT News AI, Lobsters Tech, InfoQ Architecture, SemiAnalysis) in `packages/db/prisma/seed.ts`.
+
 ### 2026-12-07 — Agentic Workflow, README, AGENTS.md / CLAUDE.md & Pre-Push Hooks
 * **README & Agent Charters**: Replaced legacy `README.md` with accurate documentation covering all 20 domains, auth, PWA, extension, and verification commands. Added canonical `AGENTS.md` and `CLAUDE.md` defining monorepo architecture, IP boundaries, ES5/SW/Prisma invariants, and mandatory pre-push checks.
 * **Verification Script & Hooks**:

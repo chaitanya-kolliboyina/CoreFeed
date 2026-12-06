@@ -1,12 +1,18 @@
 import { prisma } from "@repo/db";
 import type { Post, Tag, Source, PostTag } from "@repo/db";
 import { AttentionCandidate, computeArticleAttention } from "./attention";
+import { evaluateContentSignal } from "./contentSignal";
+
+export type FeedFocusIntent = "all" | "core" | "learning";
 
 export interface RankedPost extends Post {
   source: Source;
   tags: (PostTag & { tag: Tag })[];
   score: number;
   attentionBoost?: number;
+  matchesCore?: boolean;
+  matchesLearning?: boolean;
+  isBusinessOrFluff?: boolean;
   _count?: {
     likes: number;
     comments: number;
@@ -19,11 +25,23 @@ export interface RankOptions {
   learningTagIds?: string[];
   recentAnchors?: AttentionCandidate[];
   applySourceCap?: boolean;
+  focusIntent?: FeedFocusIntent;
+  rotationSeed?: number;
+}
+
+function deterministicJitter(id: string, seed: number): number {
+  let h = seed | 0;
+  for (let i = 0; i < id.length; i++) {
+    h = Math.imul(h ^ id.charCodeAt(i), 2654435761);
+  }
+  // Maps to [-1, +1]
+  return (((h ^ (h >>> 16)) >>> 0) / 4294967295) * 2 - 1;
 }
 
 /**
- * Smooth freshness curve that strongly rewards recent articles (24-72h)
- * and gradually demotes stale archive content.
+ * Smooth freshness curve tuned for deep engineering & research blogs:
+ * rewards recent articles while keeping 1-3 week deep dives competitive
+ * against hourly news wire blurbs.
  */
 export function computeRecencyScore(publishedAt: Date, now: Date = new Date()): number {
   const hoursAge = Math.max(
@@ -31,8 +49,8 @@ export function computeRecencyScore(publishedAt: Date, now: Date = new Date()): 
     (now.getTime() - new Date(publishedAt).getTime()) / (1000 * 60 * 60)
   );
 
-  const freshnessBoost = 135 * Math.exp(-hoursAge / 64);
-  const stalePenalty = hoursAge > 336 ? Math.min(200, (hoursAge - 336) * 0.25) : 0;
+  const freshnessBoost = 115 * Math.exp(-hoursAge / 144);
+  const stalePenalty = hoursAge > 504 ? Math.min(180, (hoursAge - 504) * 0.2) : 0;
 
   return freshnessBoost - stalePenalty;
 }
@@ -80,12 +98,14 @@ export function computeNextStreak(
 }
 
 /**
- * Career-Resilience & Attention-Aware Feed Ranker:
- *  1. Freshness-first exponential curve
- *  2. "Want to Learn" intent (+110 * tagWeight) outranks "Core Industry" (+45 * tagWeight)
- *  3. Contextual Attention continuity boost (+55 * maxAttn) from recently read/threaded articles
- *  4. Followed source boost (+75) + active discussion/engagement signal
- *  5. Gentle per-source cap in the top window (prevents one blog spamming without breaking flow)
+ * Tech-First, Career-Resilience & Attention-Aware Feed Ranker:
+ *  1. Freshness curve with 6-day half-life (deep blogs compete fairly against daily news)
+ *  2. Tech-first content signal (engineering/research blogs + technical depth boosted;
+ *     VC funding / corporate PR / pop-fluff strongly demoted)
+ *  3. Balanced Core Stack (+95 * w) + Skills to Learn (+115 * w), with off-topic damping
+ *  4. Contextual Attention continuity boost from recently read/threaded articles
+ *  5. Followed source boost + active synthesis engagement
+ *  6. Strict per-source diversity cap (max 1 per source in top 10, max 2 in top 24)
  */
 export function rankPosts(
   posts: (Post & {
@@ -108,8 +128,13 @@ export function rankPosts(
   const coreSet = new Set(
     userInterestTagIds.filter((id) => !learningSet.has(id))
   );
+  const hasInterests = coreSet.size > 0 || learningSet.size > 0;
   const anchors = options.recentAnchors || [];
   const applySourceCap = options.applySourceCap ?? true;
+  const focusIntent = options.focusIntent || "all";
+  const rotationSeed = options.rotationSeed;
+  const readSet = new Set(readPostIds);
+  const followedSet = new Set(followedSourceIds);
 
   const scored: RankedPost[] = posts.map((post) => {
     let score = 0;
@@ -117,30 +142,49 @@ export function rankPosts(
     // 1. Freshness curve
     score += computeRecencyScore(post.publishedAt, now);
 
-    // 2. Weighted Learning vs Core intent boost
+    // 2. Tech-first content signal (engineering/research boost vs. funding/PR/fluff demotion)
+    const signal = evaluateContentSignal(post);
+    score += signal.totalAdjustment;
+
+    // 3. Weighted Core Stack & Skills-to-Learn intent boosts
     let learningBoost = 0;
     let coreBoost = 0;
+    let matchesCore = false;
+    let matchesLearning = false;
     for (const pt of post.tags) {
       const w = typeof pt.weight === "number" ? pt.weight : 1.0;
       if (learningSet.has(pt.tagId)) {
-        learningBoost += 110 * w;
-      } else if (coreSet.has(pt.tagId)) {
-        coreBoost += 45 * w;
+        matchesLearning = true;
+        learningBoost += (focusIntent === "learning" ? 150 : 115) * w;
+      }
+      if (coreSet.has(pt.tagId)) {
+        matchesCore = true;
+        coreBoost += (focusIntent === "core" ? 150 : 95) * w;
       }
     }
-    score += Math.min(220, learningBoost) + Math.min(135, coreBoost);
 
-    // 3. Cross-domain richness bonus (articles bridging 2+ domains via content classification)
+    if (focusIntent === "core") {
+      score += Math.min(240, coreBoost) + (matchesCore ? 40 : -110);
+    } else if (focusIntent === "learning") {
+      score += Math.min(240, learningBoost) + (matchesLearning ? 40 : -110);
+    } else {
+      score += Math.min(210, learningBoost) + Math.min(185, coreBoost);
+      if (hasInterests && !matchesCore && !matchesLearning && !followedSet.has(post.sourceId)) {
+        score -= 55;
+      }
+    }
+
+    // 4. Cross-domain richness bonus (authentic multi-domain content classification)
     const contentDomains = new Set(
       post.tags.filter((pt) => pt.origin === "content").map((pt) => pt.tag.domain)
     );
-    if (contentDomains.size >= 2) {
-      score += 18;
+    if (contentDomains.size >= 2 && !signal.isBusinessOrFluff) {
+      score += 20;
     }
 
-    // 4. Contextual Attention continuity boost from recent anchors
+    // 5. Contextual Attention continuity boost from recent anchors
     let maxAttn = 0;
-    if (anchors.length > 0) {
+    if (anchors.length > 0 && !signal.isBusinessOrFluff) {
       for (const anchor of anchors) {
         if (anchor.id === post.id) continue;
         const attn = computeArticleAttention(anchor, post, now);
@@ -149,12 +193,12 @@ export function rankPosts(
       score += maxAttn * 55;
     }
 
-    // 5. Followed source boost
-    if (followedSourceIds.includes(post.sourceId)) {
-      score += 75;
+    // 6. Followed source boost
+    if (followedSet.has(post.sourceId)) {
+      score += 70;
     }
 
-    // 6. Active community synthesis signal (Insight Threads weighted highest!)
+    // 7. Active community synthesis signal (Insight Threads weighted highest!)
     const engagement =
       (post._count?.insightThreads || 0) * 6 +
       (post._count?.likes || 0) * 2 +
@@ -162,15 +206,23 @@ export function rankPosts(
       (post._count?.reposts || 0) * 2;
     score += Math.min(40, engagement);
 
-    // 7. Read penalty
-    if (readPostIds.includes(post.id)) {
-      score -= 130;
+    // 8. Gentle periodic rotation jitter so returning hours later surfaces fresh picks naturally
+    if (typeof rotationSeed === "number" && !readSet.has(post.id)) {
+      score += deterministicJitter(post.id, rotationSeed) * 16;
+    }
+
+    // 9. Read penalty
+    if (readSet.has(post.id)) {
+      score -= 150;
     }
 
     return {
       ...post,
       score,
       attentionBoost: Number((maxAttn * 55).toFixed(1)),
+      matchesCore,
+      matchesLearning,
+      isBusinessOrFluff: signal.isBusinessOrFluff,
     };
   });
 
@@ -180,15 +232,178 @@ export function rankPosts(
     return scored;
   }
 
-  // Gentle per-source cap in top slots: max 2 posts per source in first 12 items
-  // Keeps coherent topic clusters intact while stopping a single blog from taking 6 slots in a row.
+  // Interleave Core & Learning smoothly when user has both and focusIntent === "all"
+  let ordered = scored;
+  if (focusIntent === "all" && coreSet.size > 0 && learningSet.size > 0) {
+    const coreOnly = scored.filter((p) => p.matchesCore && !p.matchesLearning && !p.isBusinessOrFluff);
+    const learningOnly = scored.filter((p) => p.matchesLearning && !p.matchesCore && !p.isBusinessOrFluff);
+    const bothOrOther = scored.filter(
+      (p) => !coreOnly.includes(p) && !learningOnly.includes(p)
+    );
+
+    if (coreOnly.length >= 2 && learningOnly.length >= 2) {
+      const merged: RankedPost[] = [];
+      let ci = 0;
+      let li = 0;
+      let bi = 0;
+      // Alternating rhythm: Learning -> Core -> Both/High-Score
+      while (ci < coreOnly.length || li < learningOnly.length || bi < bothOrOther.length) {
+        if (li < learningOnly.length) merged.push(learningOnly[li++]);
+        if (ci < coreOnly.length) merged.push(coreOnly[ci++]);
+        if (bi < bothOrOther.length) merged.push(bothOrOther[bi++]);
+      }
+      ordered = merged;
+    }
+  }
+
+  // Strict per-source diversity cap:
+  // - Max 1 post per source in the first 10 slots
+  // - Max 2 posts per source in the first 24 slots
+  const top: RankedPost[] = [];
+  const deferred: RankedPost[] = [];
+  const sourceCounts = new Map<string, number>();
+
+  for (const post of ordered) {
+    const count = sourceCounts.get(post.sourceId) || 0;
+    const cap = top.length < 10 ? 1 : top.length < 24 ? 2 : 99;
+    if (count >= cap) {
+      deferred.push(post);
+    } else {
+      top.push(post);
+      sourceCounts.set(post.sourceId, count + 1);
+    }
+  }
+
+  return [...top, ...deferred];
+}
+
+/**
+ * Curates a distinct 8-card Daily Briefing digest:
+ * 3 Core Industry + 3 Skills to Learn + 2 Cross-Domain / Deep Dives,
+ * strictly 1 article per source, strictly technical (no VC/PR/fluff),
+ * rotated by daily seed so it never mirrors "For You".
+ */
+export function buildDailyBriefing(
+  posts: (Post & {
+    source: Source;
+    tags: (PostTag & { tag: Tag })[];
+    _count?: {
+      likes: number;
+      comments: number;
+      reposts: number;
+      insightThreads?: number;
+    };
+  })[],
+  userInterestTagIds: string[],
+  readPostIds: string[],
+  followedSourceIds: string[] = [],
+  options: RankOptions = {}
+): RankedPost[] {
+  const readSet = new Set(readPostIds);
+  const unread = posts.filter((p) => !readSet.has(p.id));
+  const pool = unread.length >= 8 ? unread : posts;
+
+  const now = new Date();
+  const daySeed =
+    now.getUTCFullYear() * 1000 +
+    (now.getUTCMonth() + 1) * 40 +
+    now.getUTCDate() +
+    777;
+
+  const ranked = rankPosts(pool, userInterestTagIds, [], followedSourceIds, {
+    ...options,
+    applySourceCap: false,
+    rotationSeed: daySeed,
+  }).filter((p) => !p.isBusinessOrFluff);
+
+  const selected: RankedPost[] = [];
+  const usedIds = new Set<string>();
+  const usedSources = new Set<string>();
+  const usedDomains = new Set<string>();
+
+  const pickFrom = (candidates: RankedPost[], count: number, preferNewDomain: boolean) => {
+    let picked = 0;
+    for (const p of candidates) {
+      if (picked >= count || selected.length >= 8) break;
+      if (usedIds.has(p.id) || usedSources.has(p.sourceId)) continue;
+      const primaryDomain = p.tags[0]?.tag.domain || "";
+      if (preferNewDomain && primaryDomain && usedDomains.has(primaryDomain)) continue;
+      selected.push(p);
+      usedIds.add(p.id);
+      usedSources.add(p.sourceId);
+      if (primaryDomain) usedDomains.add(primaryDomain);
+      picked++;
+    }
+  };
+
+  const coreCandidates = ranked.filter((p) => p.matchesCore);
+  const learningCandidates = ranked.filter((p) => p.matchesLearning);
+  const deepCandidates = ranked.filter((p) => (p.wordCount || 0) >= 600);
+
+  // 3 Core Stack picks -> 3 Skills-to-Learn picks (diverse domains) -> 2 Deep Dives
+  pickFrom(coreCandidates, 3, false);
+  pickFrom(learningCandidates, 3, true);
+  pickFrom(deepCandidates, 2, true);
+  // Fill any remaining slots up to 8 with best unique-source technical posts
+  pickFrom(ranked, 8 - selected.length, false);
+
+  return selected;
+}
+
+/**
+ * Ranks Popular & High-Craft posts distinctly from "For You":
+ * rewards community synthesis + technical craft + substantive length + cross-domain depth,
+ * demotes VC/PR/pop-fluff, and enforces max 1 post per source in the top 10.
+ */
+export function rankPopularPosts(
+  posts: (Post & {
+    source: Source;
+    tags: (PostTag & { tag: Tag })[];
+    _count?: {
+      likes: number;
+      comments: number;
+      reposts: number;
+      insightThreads?: number;
+    };
+  })[]
+): RankedPost[] {
+  const now = new Date();
+  const scored: RankedPost[] = posts.map((post) => {
+    const signal = evaluateContentSignal(post);
+    const eng =
+      (post._count?.insightThreads || 0) * 18 +
+      (post._count?.comments || 0) * 10 +
+      (post._count?.likes || 0) * 8 +
+      (post._count?.reposts || 0) * 8;
+
+    const uniqueDomains = new Set(post.tags.map((pt) => pt.tag.domain)).size;
+    const crossDomainBonus = uniqueDomains >= 2 && !signal.isBusinessOrFluff ? 24 : 0;
+
+    // Gentle recency (14-day half-life) so high-craft engineering posts stay visible
+    const hoursAge = Math.max(
+      0,
+      (now.getTime() - new Date(post.publishedAt).getTime()) / (1000 * 60 * 60)
+    );
+    const recency = 55 * Math.exp(-hoursAge / 336);
+
+    const score = eng + signal.totalAdjustment * 1.25 + crossDomainBonus + recency;
+    return {
+      ...post,
+      score,
+      isBusinessOrFluff: signal.isBusinessOrFluff,
+    };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+
   const top: RankedPost[] = [];
   const deferred: RankedPost[] = [];
   const sourceCounts = new Map<string, number>();
 
   for (const post of scored) {
     const count = sourceCounts.get(post.sourceId) || 0;
-    if (top.length < 12 && count >= 2) {
+    const cap = top.length < 10 ? 1 : top.length < 24 ? 2 : 99;
+    if (count >= cap) {
       deferred.push(post);
     } else {
       top.push(post);

@@ -7,6 +7,21 @@ This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a C
 
 ---
 
+## [1.2.0] - 2026-12-07
+
+### Added
+- **Core Stack vs. Skills to Learn Focus Filter**: Switch instantly between **All Tech**, **Core Stack**, and **Skills to Learn** right in the feed bar, with clear **Core** and **Learning** badges on article cards.
+- **19 New Premier Engineering & Research Blogs**: Added ClickHouse Engineering, Tailscale, Fly.io, PlanetScale, Datadog Engineering, AWS Architecture, Google Research, BAIR (UC Berkeley AI), Simon Willison, Sebastian Raschka, Lilian Weng, Shopify Engineering, Grab Engineering, High Scalability, Jane Street Tech, MIT News AI, Lobsters Tech, InfoQ Architecture, and SemiAnalysis.
+
+### Improved
+- **Tech-First Curation**: Core engineering, architecture, and scientific research articles now consistently lead your feed while corporate funding, PR, and non-technical news take a back seat (still searchable anytime).
+- **Distinct Daily Briefing, For You & Popular Views**: Daily Briefing now delivers a dedicated 8-article mix across your Core Stack, Skills to Learn, and Deep Dives; Popular highlights the highest-craft technical articles across the platform; and stricter source variety ensures no single publication dominates your screen.
+
+### Fixed
+- Removed low-signal pop-psychology tabloid content so Neuroscience & Cognitive Science stays focused on real research.
+
+---
+
 ## [1.1.1] - 2026-12-07
 
 ### Added

@@ -44,6 +44,7 @@ import {
   BookmarkFolder,
   CompanySource,
   CustomFeedItem,
+  FeedFocus,
   FeedSort,
   FeedTab,
   HighlightItem,
@@ -103,6 +104,7 @@ export default function FeedView({
   const [selectedFolder, setSelectedFolder] = useState<string>("");
   const [bookmarkFolders, setBookmarkFolders] = useState<BookmarkFolder[]>([]);
   const [feedSort, setFeedSort] = useState<FeedSort>("smart");
+  const [feedFocus, setFeedFocus] = useState<FeedFocus>("all");
   const [shuffleSeed, setShuffleSeed] = useState<number>(1);
   const [hideRead, setHideRead] = useState<boolean>(false);
   const [totalMatches, setTotalMatches] = useState<number>(initialPosts.length);
@@ -152,7 +154,7 @@ export default function FeedView({
     initialPosts.length > 0
       ? new Map([
           [
-            "for-you||||All||smart|1|false",
+            "for-you||||All||smart|all|1|false",
             {
               posts: initialPosts,
               nextCursor: initialNextCursor,
@@ -270,6 +272,7 @@ export default function FeedView({
       folder: string;
       kindFilter: string;
       sort: FeedSort;
+      focus: FeedFocus;
       seed: number;
       hideRead: boolean;
     }) => {
@@ -360,7 +363,7 @@ export default function FeedView({
         return;
       }
 
-      const cacheKey = `${opts.tab}|${opts.search}|${opts.sourceId}|${opts.domain}|${opts.region}|${opts.folder}|${opts.sort}|${opts.seed}|${opts.hideRead}`;
+      const cacheKey = `${opts.tab}|${opts.search}|${opts.sourceId}|${opts.domain}|${opts.region}|${opts.folder}|${opts.sort}|${opts.focus}|${opts.seed}|${opts.hideRead}`;
 
       if (opts.append) {
         setLoadingMore(true);
@@ -387,6 +390,7 @@ export default function FeedView({
           cursor: String(opts.cursorVal),
           limit: "18",
           sort: opts.sort,
+          focus: opts.focus,
           seed: String(opts.seed),
         });
         if (opts.hideRead) params.set("hideRead", "true");
@@ -447,6 +451,7 @@ export default function FeedView({
       selectedRegion === "All" &&
       !selectedFolder &&
       feedSort === "smart" &&
+      feedFocus === "all" &&
       shuffleSeed === 1 &&
       !hideRead
     ) {
@@ -466,6 +471,7 @@ export default function FeedView({
       folder: selectedFolder,
       kindFilter: discussionKind,
       sort: feedSort,
+      focus: feedFocus,
       seed: shuffleSeed,
       hideRead,
     });
@@ -478,6 +484,7 @@ export default function FeedView({
     selectedFolder,
     discussionKind,
     feedSort,
+    feedFocus,
     shuffleSeed,
     hideRead,
     fetchFeed,
@@ -511,6 +518,7 @@ export default function FeedView({
             folder: selectedFolder,
             kindFilter: discussionKind,
             sort: feedSort,
+            focus: feedFocus,
             seed: shuffleSeed,
             hideRead,
           });
@@ -533,6 +541,7 @@ export default function FeedView({
     selectedFolder,
     discussionKind,
     feedSort,
+    feedFocus,
     shuffleSeed,
     hideRead,
     fetchFeed,
@@ -578,6 +587,7 @@ export default function FeedView({
               folder: selectedFolder,
               kindFilter: discussionKind,
               sort: "latest",
+              focus: feedFocus,
               seed: shuffleSeed,
               hideRead,
             });
@@ -1409,6 +1419,36 @@ export default function FeedView({
           {/* Compact 20-Domain & Global Region Filter Bar */}
           {showArticleFilters && (
             <div className="flex flex-wrap items-center gap-2.5">
+              {/* Intent Focus Pill: All | Core Stack | Skills to Learn */}
+              {!selectedSource && activeTab !== "bookmarks" && (
+                <div className="inline-flex items-center bg-[#12161F] border border-[#1E2430] rounded-xl p-0.5">
+                  {(
+                    [
+                      { id: "all", label: "All Tech" },
+                      { id: "core", label: "Core Stack" },
+                      { id: "learning", label: "Skills to Learn" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setFeedFocus(opt.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                        feedFocus === opt.id
+                          ? opt.id === "learning"
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : opt.id === "core"
+                            ? "bg-sky-500/20 text-sky-300"
+                            : "bg-indigo-500/20 text-indigo-300"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div className="relative inline-flex items-center">
                 <Layers className="w-3.5 h-3.5 text-indigo-400 absolute left-3 pointer-events-none" />
                 <select
@@ -2044,6 +2084,7 @@ export default function FeedView({
                         folder: selectedFolder,
                         kindFilter: discussionKind,
                         sort: feedSort,
+                        focus: feedFocus,
                         seed: shuffleSeed,
                         hideRead,
                       })

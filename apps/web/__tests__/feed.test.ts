@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { rankPosts, computeRecencyScore, computeNextStreak } from "../src/lib/feed";
+import {
+  rankPosts,
+  buildDailyBriefing,
+  rankPopularPosts,
+  computeRecencyScore,
+  computeNextStreak,
+} from "../src/lib/feed";
+import { evaluateContentSignal } from "../src/lib/contentSignal";
 import { parseFeedXml, extractImageFromXml } from "../src/lib/ingest";
 import type { Source } from "@repo/db";
 
@@ -135,6 +142,75 @@ describe("Feed Ranking Algorithm & Career Resilience", () => {
     expect(computeNextStreak(5, friday, monday, false)).toBe(1);
     // Missing Thu+Fri+Sat+Sun should still reset
     expect(computeNextStreak(5, wednesday, monday, true)).toBe(1);
+  });
+
+  it("should prioritize technical engineering articles over investment/funding/pop-fluff news", () => {
+    const now = new Date();
+    const fundingPost = {
+      ...createMockPost("vc-1", now, ["quantum-computing"], "qcr"),
+      title: "Quantum Startup Raises $140 Million Series B and Signs Strategic Partnership",
+      excerpt: "Venture capital investors back corporate valuation and quarterly earnings forecast.",
+      wordCount: 85,
+      source: createMockSource("qcr", "Quantum Computing Report"),
+    };
+    const popPsychPost = {
+      ...createMockPost("psy-1", now, ["neuroscience"], "psypost"),
+      title: "Psychology says your shopping habits reshape romantic commitment",
+      excerpt: "New survey explores dating and cuddle styles.",
+      wordCount: 1800,
+      source: createMockSource("psypost", "PsyPost"),
+    };
+    const engPost = {
+      ...createMockPost(
+        "eng-1",
+        new Date(now.getTime() - 48 * 3600_000),
+        ["llm-inference"],
+        "cloudflare"
+      ),
+      title: "How We Optimized KV-Cache Quantization and GPU Scheduling for Low-Latency Inference",
+      excerpt: "Deep dive into distributed memory layout, CUDA kernels, and p99 latency benchmarks.",
+      wordCount: 1600,
+      source: createMockSource("cloudflare", "Cloudflare Blog"),
+    };
+
+    expect(evaluateContentSignal(fundingPost).isBusinessOrFluff).toBe(true);
+    expect(evaluateContentSignal(popPsychPost).isBusinessOrFluff).toBe(true);
+    expect(evaluateContentSignal(engPost).isBusinessOrFluff).toBe(false);
+
+    const ranked = rankPosts(
+      [fundingPost, popPsychPost, engPost],
+      ["tag-quantum-computing", "tag-neuroscience", "tag-llm-inference"],
+      [],
+      [],
+      { learningTagIds: ["tag-quantum-computing", "tag-neuroscience"] }
+    );
+
+    expect(ranked[0].id).toBe("eng-1");
+  });
+
+  it("should enforce strict 1-per-source cap in top 10 and separate Daily Briefing from Popular", () => {
+    const now = new Date();
+    const posts = Array.from({ length: 12 }).map((_, i) => ({
+      ...createMockPost(
+        `p-${i}`,
+        new Date(now.getTime() - i * 3600_000),
+        i % 2 === 0 ? ["ai-ml"] : ["gpu-cuda"],
+        i < 4 ? "same-blog" : `blog-${i}`
+      ),
+      title: `Deep Dive Architecture Benchmark #${i} for Distributed Systems`,
+      wordCount: 1100,
+      source: createMockSource(i < 4 ? "same-blog" : `blog-${i}`, i < 4 ? "Cloudflare Blog" : `Eng Blog ${i}`),
+    }));
+
+    const briefing = buildDailyBriefing(posts, ["tag-ai-ml", "tag-gpu-cuda"], [], [], {
+      learningTagIds: ["tag-gpu-cuda"],
+    });
+    expect(briefing.length).toBeLessThanOrEqual(8);
+    expect(new Set(briefing.map((p) => p.sourceId)).size).toBe(briefing.length);
+
+    const popular = rankPopularPosts(posts);
+    const sameBlogInTop8 = popular.slice(0, 8).filter((p) => p.sourceId === "same-blog").length;
+    expect(sameBlogInTop8).toBe(1);
   });
 });
 

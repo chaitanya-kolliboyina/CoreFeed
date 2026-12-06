@@ -38,6 +38,7 @@ export interface PostItem {
     weight?: number;
   }[];
   domains?: string[];
+  matchesCoreGoal?: boolean;
   matchesLearningGoal?: boolean;
   isLiked: boolean;
   isSaved: boolean;
@@ -184,6 +185,8 @@ export interface CustomFeedItem {
 }
 
 export type FeedSort = "smart" | "latest" | "shuffle";
+
+export type FeedFocus = "all" | "core" | "learning";
 
 export type FeedTab =
   | "briefing"

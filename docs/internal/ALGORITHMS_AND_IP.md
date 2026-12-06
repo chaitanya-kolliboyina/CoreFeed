@@ -35,22 +35,35 @@
 
 ---
 
-## 3. Career-Resilience Feed Ranking Engine
+## 3. Tech-First Career-Resilience Feed Ranking Engine
 
-* **File**: `apps/web/src/lib/feed.ts` (`rankPosts`, `computeRecencyScore`).
-* **Scoring Breakdown**:
-  1. **Exponential Freshness Curve**:
-     $$\text{Freshness} = 135 \cdot e^{-\text{hoursAge} / 64} - \begin{cases} 0 & \text{hoursAge} \le 336 \\ \min(200, (\text{hoursAge} - 336) \cdot 0.25) & \text{hoursAge} > 336 \end{cases}$$
-  2. **Two-Intent Topic Weights (`UserTag.intent`)**:
-     * `"learning"` (*Want to Learn Next*): `+110 * postTag.weight` (capped at `+220`)
-     * `"core"` (*Current Industry*): `+45 * postTag.weight` (capped at `+135`)
-  3. **Cross-Domain Richness Bonus**: `+18` if `origin === "content"` matches `>= 2` distinct domains.
-  4. **Contextual Attention Continuity**: `+55 * maxAttn` against the user's last 3 read anchor articles.
-  5. **Followed Source Boost**: `+75` if user follows `post.sourceId`.
+* **Files**: `apps/web/src/lib/contentSignal.ts`, `apps/web/src/lib/feed.ts` (`rankPosts`, `buildDailyBriefing`, `rankPopularPosts`, `computeRecencyScore`).
+* **Balanced 3-Pool Candidate Retrieval (`/api/feed` & `/feed` SSR)**:
+  * Pulls up to `110` Core Stack posts + `130` Skills-to-Learn posts + `100` global posts in parallel and deduplicates them — eliminating starvation where high-frequency news wires previously pushed slower weekly engineering blogs out of the top 160 rows.
+* **Tech-First Content Signal (`evaluateContentSignal`)**:
+  * **Source Authority Tiers**: `engineering` (`+65`), `research` (`+55`), `tech-trade` (`+12`), `general-news` (`-35`).
+  * **Technical Content Density**: Regex lexicon scanning title (`2×`) and excerpt (`1×`) for systems/silicon/AI/science terminology (up to `+50`).
+  * **Business / VC Funding / PR / Pop-Fluff Demotion**: Regex detector for funding rounds, valuations, contracts, CEO interviews, layoffs, politics, entertainment trailers, and pop-psychology clickbait (`-75` to `-200`, half-cushioned if the post has `>= 3` deep technical hits). Articles remain searchable and accessible in `Latest` / channel views without hijacking core engineering feeds.
+  * **Substantive Depth Bonus**: `wordCount >= 1000` (`+28`), `>= 400` (`+16`), short non-research blurbs `< 110w` (`-26`).
+* **Scoring Breakdown (`rankPosts`)**:
+  1. **Exponential Freshness Curve (6-day half-life)**:
+     $$\text{Freshness} = 115 \cdot e^{-\text{hoursAge} / 144} - \begin{cases} 0 & \text{hoursAge} \le 504 \\ \min(180, (\text{hoursAge} - 504) \cdot 0.20) & \text{hoursAge} > 504 \end{cases}$$
+  2. **Balanced Two-Intent Weights (`UserTag.intent` + `focus` lens)**:
+     * `"learning"` (*Skills to Learn*): `+115 * postTag.weight` (capped at `+210`; `+150 * w` when `focus=learning`)
+     * `"core"` (*Core Stack*): `+95 * postTag.weight` (capped at `+185`; `+150 * w` when `focus=core`)
+     * Zero-match damping (`-55`) when user has interests and a post matches neither Core, Learning, nor followed sources.
+     * Core/Learning interleaving (`Learning → Core → Bridge/Top`) when `focus=all` and user has both intents configured.
+  3. **Cross-Domain Richness Bonus**: `+20` if `origin === "content"` matches `>= 2` distinct domains (non-fluff only).
+  4. **Contextual Attention Continuity**: `+55 * maxAttn` against the user's last 3 read anchor articles (non-fluff only).
+  5. **Followed Source Boost**: `+70` if user follows `post.sourceId`.
   6. **Active Synthesis Signal**: `insightThreads * 6 + comments * 3 + likes * 2 + reposts * 2` (capped at `+40`).
-  7. **Read Demotion**: `-130` for already-read posts.
-  8. **Per-Source Diversity Cap**: Max `2` articles from the same `sourceId` in the top `12` slots (overflow deferred below slot 12) so single blogs cannot spam without fracturing topic coherence.
-* **Daily Briefing Mode (`tab=briefing`)**: Filters unread articles only and returns top `8` ranked items for finite calm closure.
+  7. **2-Hour Rolling Rotation Jitter**: Deterministic `±16` jitter for unread posts so `For You` stays alive across sessions without jumping mid-scroll.
+  8. **Read Demotion**: `-150` for already-read posts.
+  9. **Strict Per-Source Diversity Cap**: Max `1` article per `sourceId` in the top `10` slots, max `2` in top `24`.
+* **Distinct Mode Algorithms**:
+  * **Daily Briefing (`buildDailyBriefing`)**: Curates `8` unread non-fluff articles (`3 Core Stack + 3 diverse-domain Skills to Learn + 2 Deep Dives >= 600w`), strictly `1` per source, rotated by daily UTC seed.
+  * **Popular (`rankPopularPosts`)**: Ranks by `engagement + 1.25 * contentSignal + crossDomainBonus + 14-day recency`, enforcing max `1` post per source in top `10`.
+  * **Deep Dives**: `wordCount >= 700` ranked by `rankPosts` with `isBusinessOrFluff` filtered out.
 
 ---
 

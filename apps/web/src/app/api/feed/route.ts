@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@repo/db";
-import { rankPosts } from "@/lib/feed";
+import {
+  buildDailyBriefing,
+  FeedFocusIntent,
+  rankPopularPosts,
+  rankPosts,
+} from "@/lib/feed";
 import {
   tokenizeSearchQuery,
   buildPrismaSearchWhere,
@@ -29,6 +34,9 @@ export async function GET(request: Request) {
   const search = (searchParams.get("search") || "").trim();
   const tab = (searchParams.get("tab") || "for-you").toLowerCase();
   const sort = (searchParams.get("sort") || "smart").toLowerCase(); // smart | latest | shuffle
+  const rawFocus = (searchParams.get("focus") || "all").toLowerCase();
+  const focus: FeedFocusIntent =
+    rawFocus === "core" || rawFocus === "learning" ? rawFocus : "all";
   const shuffleSeed = parseInt(searchParams.get("seed") || "1", 10) || 1;
   const hideRead = searchParams.get("hideRead") === "true";
   const sourceId = searchParams.get("sourceId") || "";
@@ -105,6 +113,11 @@ export async function GET(request: Request) {
     const learningTagIds = userInterests
       .filter((ui) => ui.intent === "learning")
       .map((ui) => ui.tagId);
+    const coreTagIds = userInterests
+      .filter((ui) => ui.intent !== "learning")
+      .map((ui) => ui.tagId);
+    const coreTagSet = new Set(coreTagIds);
+    const learningTagSet = new Set(learningTagIds);
 
     const readPostIds = readEvents.map((re) => re.postId);
     const readPostSet = new Set(readPostIds);
@@ -131,7 +144,12 @@ export async function GET(request: Request) {
     if (sourceId) baseClauses.push({ sourceId });
     if (domain) baseClauses.push({ tags: { some: { tag: { domain } } } });
     if (region && region !== "All") baseClauses.push({ source: { region } });
-    if (tab === "deep-dives") baseClauses.push({ wordCount: { gte: 800 } });
+    if (tab === "deep-dives") baseClauses.push({ wordCount: { gte: 700 } });
+    if (focus === "core" && coreTagIds.length > 0 && !sourceId && tab !== "bookmarks") {
+      baseClauses.push({ tags: { some: { tagId: { in: coreTagIds } } } });
+    } else if (focus === "learning" && learningTagIds.length > 0 && !sourceId && tab !== "bookmarks") {
+      baseClauses.push({ tags: { some: { tagId: { in: learningTagIds } } } });
+    }
     if (hideRead && readPostIds.length > 0 && tab !== "bookmarks") {
       baseClauses.push({ id: { notIn: readPostIds } });
     }
@@ -194,29 +212,89 @@ export async function GET(request: Request) {
       },
     };
 
-    const queryTake = search ? 250 : sort === "shuffle" ? 260 : 160;
+    const queryTake = search ? 250 : sort === "shuffle" ? 280 : 180;
+    const useBalancedPools =
+      !search &&
+      !sourceId &&
+      !domain &&
+      tab !== "bookmarks" &&
+      focus === "all" &&
+      (coreTagIds.length > 0 || learningTagIds.length > 0);
 
-    // Multi-token search: try strict AND first; if 0 matches on 2+ tokens, gracefully fall back to OR
-    let posts = await prisma.post.findMany({
-      where:
-        searchTokens.length > 0
-          ? { AND: [...baseClauses, buildPrismaSearchWhere(searchTokens, "and")] }
-          : baseClauses.length > 0
-          ? { AND: baseClauses }
-          : {},
-      select: postSelect,
-      orderBy: { publishedAt: "desc" },
-      take: queryTake,
-    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let posts: any[] = [];
 
-    if (posts.length === 0 && searchTokens.length > 1) {
+    if (useBalancedPools) {
+      // Pull balanced Core Industry + Skills-to-Learn + Global pools in parallel
+      // so high-frequency news wires never starve deep engineering & research blogs.
+      const [corePool, learningPool, globalPool] = await Promise.all([
+        coreTagIds.length > 0
+          ? prisma.post.findMany({
+              where: {
+                AND: [
+                  ...baseClauses,
+                  { tags: { some: { tagId: { in: coreTagIds } } } },
+                ],
+              },
+              select: postSelect,
+              orderBy: { publishedAt: "desc" },
+              take: 110,
+            })
+          : Promise.resolve([]),
+        learningTagIds.length > 0
+          ? prisma.post.findMany({
+              where: {
+                AND: [
+                  ...baseClauses,
+                  { tags: { some: { tagId: { in: learningTagIds } } } },
+                ],
+              },
+              select: postSelect,
+              orderBy: { publishedAt: "desc" },
+              take: 130,
+            })
+          : Promise.resolve([]),
+        prisma.post.findMany({
+          where: baseClauses.length > 0 ? { AND: baseClauses } : {},
+          select: postSelect,
+          orderBy: { publishedAt: "desc" },
+          take: 100,
+        }),
+      ]);
+
+      const mergedMap = new Map<string, (typeof globalPool)[number]>();
+      for (const p of [...corePool, ...learningPool, ...globalPool]) {
+        if (!mergedMap.has(p.id)) mergedMap.set(p.id, p);
+      }
+      posts = Array.from(mergedMap.values()).sort(
+        (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+      );
+    } else {
+      // Multi-token search: try strict AND first; if 0 matches on 2+ tokens, gracefully fall back to OR
       posts = await prisma.post.findMany({
-        where: { AND: [...baseClauses, buildPrismaSearchWhere(searchTokens, "or")] },
+        where:
+          searchTokens.length > 0
+            ? { AND: [...baseClauses, buildPrismaSearchWhere(searchTokens, "and")] }
+            : baseClauses.length > 0
+            ? { AND: baseClauses }
+            : {},
         select: postSelect,
         orderBy: { publishedAt: "desc" },
         take: queryTake,
       });
+
+      if (posts.length === 0 && searchTokens.length > 1) {
+        posts = await prisma.post.findMany({
+          where: { AND: [...baseClauses, buildPrismaSearchWhere(searchTokens, "or")] },
+          select: postSelect,
+          orderBy: { publishedAt: "desc" },
+          take: queryTake,
+        });
+      }
     }
+
+    // 2-hour rolling seed keeps For You naturally alive across sessions without jumping mid-scroll
+    const rollingSeed = Math.floor(Date.now() / (1000 * 60 * 120));
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let orderedPosts: any[] = posts;
@@ -234,7 +312,7 @@ export async function GET(request: Request) {
         (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
       );
     } else if (sort === "shuffle") {
-      // Deterministic fresh shuffle prioritizing unread posts so clicking Shuffle / Sync discovers new content across all 72 feeds
+      // Deterministic fresh shuffle prioritizing unread technical posts across all feeds
       orderedPosts = [...posts].sort((a, b) => {
         const readA = readPostSet.has(a.id) ? 1 : 0;
         const readB = readPostSet.has(b.id) ? 1 : 0;
@@ -242,20 +320,8 @@ export async function GET(request: Request) {
         return seededHash(a.id, shuffleSeed) - seededHash(b.id, shuffleSeed);
       });
     } else if (tab === "popular") {
-      orderedPosts = [...posts].sort((a, b) => {
-        const engA =
-          (a._count?.insightThreads || 0) * 6 +
-          (a._count?.likes || 0) * 3 +
-          (a._count?.comments || 0) * 4 +
-          (a._count?.reposts || 0) * 3;
-        const engB =
-          (b._count?.insightThreads || 0) * 6 +
-          (b._count?.likes || 0) * 3 +
-          (b._count?.comments || 0) * 4 +
-          (b._count?.reposts || 0) * 3;
-        if (engB !== engA) return engB - engA;
-        return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
-      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      orderedPosts = rankPopularPosts(posts as any);
     } else if (tab === "bookmarks") {
       const saveOrder = new Map(saves.map((s, idx) => [s.postId, idx]));
       orderedPosts = [...posts].sort(
@@ -266,20 +332,29 @@ export async function GET(request: Request) {
         (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
       );
     } else if (tab === "briefing") {
-      const unread = posts.filter((p) => !readPostSet.has(p.id));
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const ranked = rankPosts(unread as any, interestTagIds, [], followedSourceIds, {
+      orderedPosts = buildDailyBriefing(posts as any, interestTagIds, readPostIds, followedSourceIds, {
+        learningTagIds,
+        recentAnchors,
+        focusIntent: focus,
+      });
+    } else if (tab === "deep-dives") {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const rankedDeep = rankPosts(posts as any, interestTagIds, readPostIds, followedSourceIds, {
         learningTagIds,
         recentAnchors,
         applySourceCap: true,
+        focusIntent: focus,
       });
-      orderedPosts = ranked.slice(0, 8);
+      orderedPosts = rankedDeep.filter((p) => !p.isBusinessOrFluff);
     } else {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       orderedPosts = rankPosts(posts as any, interestTagIds, readPostIds, followedSourceIds, {
         learningTagIds,
         recentAnchors,
         applySourceCap: true,
+        focusIntent: focus,
+        rotationSeed: rollingSeed,
       });
     }
 
@@ -294,7 +369,8 @@ export async function GET(request: Request) {
     const payloadPosts = sliced.map((post) => {
       const sortedTags = [...post.tags].sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1));
       const uniqueDomains = Array.from(new Set(sortedTags.map((t) => t.tag.domain)));
-      const matchesLearningGoal = sortedTags.some((t) => learningTagIds.includes(t.tagId));
+      const matchesLearningGoal = sortedTags.some((t) => learningTagSet.has(t.tagId));
+      const matchesCoreGoal = sortedTags.some((t) => coreTagSet.has(t.tagId));
 
       return {
         id: post.id,
@@ -320,6 +396,7 @@ export async function GET(request: Request) {
           weight: t.weight,
         })),
         domains: uniqueDomains,
+        matchesCoreGoal,
         matchesLearningGoal,
         isLiked: likedPostIds.has(post.id),
         isSaved: savedPostLabels.has(post.id),

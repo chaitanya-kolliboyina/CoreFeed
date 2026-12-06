@@ -15,7 +15,7 @@ CoreFeed/
 │       ├── app/                  # Pages (/, /login, /onboarding, /feed, /settings, /changelog, /offline)
 │       │   └── api/              # Authenticated REST endpoints + Vercel Cron ingest
 │       ├── components/           # Modular UI (feed/*, PwaRegistrar.tsx)
-│       └── lib/                  # auth.ts, feed.ts, attention.ts, search.ts, ingest.ts, releases.ts
+│       └── lib/                  # auth.ts, password.ts, contentSignal.ts, feed.ts, attention.ts, search.ts, ingest.ts, releases.ts
 ├── apps/extension/               # Manifest V3 Chrome/Edge/Brave New-Tab launcher extension
 ├── packages/db/                  # Prisma schema, Neon client Proxy, taxonomy.ts, classifier.ts, seed.ts
 ├── packages/ingest/              # Full CLI RSS + Readability ingestion worker (GitHub Actions)
@@ -62,7 +62,7 @@ CoreFeed/
 | `/api/auth/register` | POST | Salted `scrypt` email + password account registration (or OAuth password linking) |
 | `/api/tags` | GET | Full 20-domain / 51-subtopic taxonomy |
 | `/api/onboarding` | POST | Save `coreTags`, `learningTags` (`UserTag.intent`), and `dailyGoal` |
-| `/api/feed` | GET | Ranked & filtered feed (`tab`, `domain`, `region`, `sourceId`, `folder`, `search`, `sort`, `seed`, `hideRead`, `cursor`) |
+| `/api/feed` | GET | Ranked & filtered feed (`tab`, `focus`, `domain`, `region`, `sourceId`, `folder`, `search`, `sort`, `seed`, `hideRead`, `cursor`) |
 | `/api/highlights` | GET/POST | List/search Engineering Notebook highlights or save passage quote + note (`+10–15 XP`) |
 | `/api/highlights/[id]` | DELETE | Remove a saved highlight |
 | `/api/custom-feeds` | GET/POST | List or pin custom domain/region/search feeds to the sidebar |
