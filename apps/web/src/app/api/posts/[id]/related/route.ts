@@ -16,10 +16,17 @@ export async function GET(
   try {
     const anchor = await prisma.post.findUnique({
       where: { id: params.id },
-      include: {
-        source: true,
+      select: {
+        id: true,
+        title: true,
+        publishedAt: true,
+        termVector: true,
         tags: {
-          include: { tag: true },
+          select: {
+            tagId: true,
+            weight: true,
+            tag: { select: { id: true, slug: true, label: true, domain: true } },
+          },
         },
       },
     });
@@ -28,20 +35,36 @@ export async function GET(
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
 
-    // Compare against up to 220 recent posts using real TF-IDF + weighted domain attention
+    // Explicitly omit `contentHtml` so related-post lookup stays ultra-fast
     const candidates = await prisma.post.findMany({
       where: { id: { not: anchor.id } },
-      include: {
-        source: true,
+      select: {
+        id: true,
+        title: true,
+        url: true,
+        author: true,
+        excerpt: true,
+        imageUrl: true,
+        publishedAt: true,
+        wordCount: true,
+        reflectionPrompt: true,
+        termVector: true,
+        source: {
+          select: { id: true, name: true, siteUrl: true, region: true },
+        },
         tags: {
-          include: { tag: true },
+          select: {
+            tagId: true,
+            weight: true,
+            tag: { select: { id: true, slug: true, label: true, domain: true } },
+          },
         },
         _count: {
           select: { likes: true, comments: true, reposts: true, insightThreads: true },
         },
       },
       orderBy: { publishedAt: "desc" },
-      take: 220,
+      take: 140,
     });
 
     const { continuations, bridges } = getRelatedArticles(anchor, candidates, 4);
@@ -52,19 +75,12 @@ export async function GET(
       url: p.url,
       author: p.author,
       excerpt: p.excerpt,
-      contentHtml: p.contentHtml,
       imageUrl: p.imageUrl,
       publishedAt: p.publishedAt,
       wordCount: p.wordCount,
       reflectionPrompt: p.reflectionPrompt,
-      attentionScore: p.attentionScore,
       bridgeDomain: p.bridgeDomain || null,
-      source: {
-        id: p.source.id,
-        name: p.source.name,
-        siteUrl: p.source.siteUrl,
-        region: p.source.region,
-      },
+      source: p.source,
       tags: p.tags.map((pt) => ({
         id: pt.tag.id,
         slug: pt.tag.slug,
@@ -84,14 +100,19 @@ export async function GET(
       threadsCount: p._count?.insightThreads || 0,
     });
 
-    return NextResponse.json({
-      continuations: continuations.map(serialize),
-      bridges: bridges.map(serialize),
-    });
+    return NextResponse.json(
+      {
+        continuations: continuations.map(serialize),
+        bridges: bridges.map(serialize),
+      },
+      {
+        headers: { "Cache-Control": "private, max-age=180" },
+      }
+    );
   } catch (error: unknown) {
     const err = error as Error;
     return NextResponse.json(
-      { error: "Failed to compute contextual attention", details: err.message },
+      { error: "Failed to load related articles", details: err.message },
       { status: 500 }
     );
   }

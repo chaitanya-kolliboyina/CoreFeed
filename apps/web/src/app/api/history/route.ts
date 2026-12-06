@@ -15,13 +15,26 @@ export async function GET() {
     const [historyEvents, likes, saves, reposts] = await Promise.all([
       prisma.readEvent.findMany({
         where: { userId },
-        include: {
+        select: {
+          createdAt: true,
           post: {
-            include: {
-              source: true,
+            select: {
+              id: true,
+              title: true,
+              url: true,
+              author: true,
+              excerpt: true,
+              imageUrl: true,
+              publishedAt: true,
+              wordCount: true,
+              reflectionPrompt: true,
+              source: {
+                select: { id: true, name: true, siteUrl: true, region: true },
+              },
               tags: {
-                include: {
-                  tag: true,
+                select: {
+                  weight: true,
+                  tag: { select: { id: true, slug: true, label: true, domain: true } },
                 },
               },
               _count: {
@@ -29,28 +42,18 @@ export async function GET() {
                   likes: true,
                   comments: true,
                   reposts: true,
+                  insightThreads: true,
                 },
               },
             },
           },
         },
-        orderBy: {
-          createdAt: "desc",
-        },
+        orderBy: { createdAt: "desc" },
         take: 40,
       }),
-      prisma.like.findMany({
-        where: { userId },
-        select: { postId: true },
-      }),
-      prisma.save.findMany({
-        where: { userId },
-        select: { postId: true, label: true },
-      }),
-      prisma.repost.findMany({
-        where: { userId },
-        select: { postId: true },
-      }),
+      prisma.like.findMany({ where: { userId }, select: { postId: true } }),
+      prisma.save.findMany({ where: { userId }, select: { postId: true, label: true } }),
+      prisma.repost.findMany({ where: { userId }, select: { postId: true } }),
     ]);
 
     const likedPostIds = new Set(likes.map((l) => l.postId));
@@ -65,20 +68,19 @@ export async function GET() {
         url: post.url,
         author: post.author,
         excerpt: post.excerpt,
-        contentHtml: post.contentHtml,
         imageUrl: post.imageUrl,
         publishedAt: post.publishedAt,
         wordCount: post.wordCount,
-        source: {
-          id: post.source.id,
-          name: post.source.name,
-          siteUrl: post.source.siteUrl,
-        },
+        reflectionPrompt: post.reflectionPrompt,
+        source: post.source,
         tags: post.tags.map((t) => ({
           id: t.tag.id,
           slug: t.tag.slug,
           label: t.tag.label,
+          domain: t.tag.domain,
+          weight: t.weight,
         })),
+        domains: Array.from(new Set(post.tags.map((t) => t.tag.domain))),
         isLiked: likedPostIds.has(post.id),
         isSaved: savedPostLabels.has(post.id),
         bookmarkLabel: savedPostLabels.get(post.id) || null,
@@ -87,6 +89,7 @@ export async function GET() {
         likesCount: post._count?.likes || 0,
         commentsCount: post._count?.comments || 0,
         repostsCount: post._count?.reposts || 0,
+        threadsCount: post._count?.insightThreads || 0,
       };
     });
 

@@ -50,14 +50,28 @@ import {
 
 const REGIONS = ["All", "India", "China & Asia", "Europe", "US", "Global"];
 
-export default function FeedView({ initialUser }: { initialUser: UserStats }) {
+interface FeedViewProps {
+  initialUser: UserStats;
+  initialPosts?: PostItem[];
+  initialNextCursor?: number | null;
+  initialTodayReads?: number;
+  initialLatestPostAt?: string | null;
+}
+
+export default function FeedView({
+  initialUser,
+  initialPosts = [],
+  initialNextCursor = null,
+  initialTodayReads = 0,
+  initialLatestPostAt = null,
+}: FeedViewProps) {
   const [user, setUser] = useState<UserStats>(initialUser);
-  const [posts, setPosts] = useState<PostItem[]>([]);
-  const [cursor, setCursor] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [posts, setPosts] = useState<PostItem[]>(initialPosts);
+  const [cursor, setCursor] = useState<number | null>(initialNextCursor);
+  const [loading, setLoading] = useState(initialPosts.length === 0);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [latestPostAt, setLatestPostAt] = useState<string | null>(null);
-  const [todayReads, setTodayReads] = useState(0);
+  const [latestPostAt, setLatestPostAt] = useState<string | null>(initialLatestPostAt);
+  const [todayReads, setTodayReads] = useState(initialTodayReads);
   const [dailyGoal, setDailyGoal] = useState(initialUser.dailyGoal || 3);
 
   // Navigation & layout
@@ -105,17 +119,79 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const feedCacheRef = useRef<
+    Map<string, { posts: PostItem[]; nextCursor: number | null }>
+  >(
+    initialPosts.length > 0
+      ? new Map([["for-you||||All|", { posts: initialPosts, nextCursor: initialNextCursor }]])
+      : new Map()
+  );
+  const isFirstHydrationRef = useRef(initialPosts.length > 0);
+  const [prefetchedContent, setPrefetchedContent] = useState<Record<string, string | null>>({});
+  const prefetchingIdsRef = useRef<Set<string>>(new Set());
 
+  // Hover-to-prefetch full cleaned article HTML so opening ReaderDrawer feels instant (~0ms)
+  const handlePrefetchPost = useCallback((postId: string) => {
+    if (prefetchingIdsRef.current.has(postId)) return;
+    prefetchingIdsRef.current.add(postId);
+
+    fetch(`/api/posts/${postId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && "contentHtml" in data) {
+          setPrefetchedContent((prev) => ({ ...prev, [postId]: data.contentHtml ?? null }));
+        }
+      })
+      .catch(() => {
+        prefetchingIdsRef.current.delete(postId);
+      });
+  }, []);
+
+  // Power-user keyboard shortcuts: Cmd/Ctrl+K or / -> search, g -> Grid/List, 1-4 -> modes, Esc -> close popovers
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchRef.current?.focus();
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      if (e.key === "Escape") {
+        setShowProfileMenu(false);
+        setShowStatsPopover(false);
+        setMobileNavOpen(false);
+        return;
+      }
+
+      if (isTyping || activePost || showDirectory) return;
+
+      if (e.key === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key.toLowerCase() === "g") {
+        setLayoutMode((prev) => (prev === "grid" ? "list" : "grid"));
+      } else if (e.key === "1") {
+        setActiveTab("briefing");
+      } else if (e.key === "2") {
+        setActiveTab("for-you");
+      } else if (e.key === "3") {
+        setActiveTab("deep-dives");
+      } else if (e.key === "4") {
+        setActiveTab("discussions");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [activePost, showDirectory]);
 
   const fetchMastery = useCallback(async () => {
     try {
@@ -204,8 +280,24 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
         return;
       }
 
-      if (opts.append) setLoadingMore(true);
-      else setLoading(true);
+      if (opts.append) {
+        setLoadingMore(true);
+      } else {
+        // Cancel any previous in-flight feed query to prevent stale race conditions
+        abortRef.current?.abort();
+        abortRef.current = new AbortController();
+
+        const cacheKey = `${opts.tab}|${opts.search}|${opts.sourceId}|${opts.domain}|${opts.region}|${opts.folder}`;
+        const cached = feedCacheRef.current.get(cacheKey);
+        if (cached) {
+          // Paint cached tab instantly (0ms) while silently revalidating in background
+          setPosts(cached.posts);
+          setCursor(cached.nextCursor);
+          setLoading(false);
+        } else {
+          setLoading(true);
+        }
+      }
 
       try {
         const params = new URLSearchParams({
@@ -219,19 +311,31 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
         if (opts.region && opts.region !== "All") params.set("region", opts.region);
         if (opts.tab === "bookmarks" && opts.folder) params.set("folder", opts.folder);
 
-        const res = await fetch(`/api/feed?${params.toString()}`);
+        const res = await fetch(`/api/feed?${params.toString()}`, {
+          signal: opts.append ? undefined : abortRef.current?.signal,
+        });
         if (res.ok) {
           const data = await res.json();
-          if (opts.append) setPosts((prev) => [...prev, ...data.posts]);
-          else setPosts(data.posts);
+          if (opts.append) {
+            setPosts((prev) => [...prev, ...data.posts]);
+          } else {
+            setPosts(data.posts);
+            const cacheKey = `${opts.tab}|${opts.search}|${opts.sourceId}|${opts.domain}|${opts.region}|${opts.folder}`;
+            feedCacheRef.current.set(cacheKey, {
+              posts: data.posts,
+              nextCursor: data.nextCursor,
+            });
+          }
           setCursor(data.nextCursor);
           if (data.bookmarkFolders) setBookmarkFolders(data.bookmarkFolders);
           if (data.latestPostAt) setLatestPostAt(data.latestPostAt);
           if (typeof data.todayReads === "number") setTodayReads(data.todayReads);
           if (typeof data.dailyGoal === "number") setDailyGoal(data.dailyGoal);
         }
-      } catch (err) {
-        console.error("Failed to fetch feed:", err);
+      } catch (err: unknown) {
+        if ((err as Error)?.name !== "AbortError") {
+          console.error("Failed to fetch feed:", err);
+        }
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -246,6 +350,21 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
   }, [fetchCompanyData, fetchMastery]);
 
   useEffect(() => {
+    // Skip redundant initial mount fetch when SSR already hydrated the default For You feed
+    if (
+      isFirstHydrationRef.current &&
+      activeTab === "for-you" &&
+      !activeSearch &&
+      !selectedSource &&
+      !selectedDomain &&
+      selectedRegion === "All" &&
+      !selectedFolder
+    ) {
+      isFirstHydrationRef.current = false;
+      return;
+    }
+    isFirstHydrationRef.current = false;
+
     fetchFeed({
       tab: activeTab,
       cursorVal: 0,
@@ -258,6 +377,49 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
       kindFilter: discussionKind,
     });
   }, [
+    activeTab,
+    activeSearch,
+    selectedSource,
+    selectedDomain,
+    selectedRegion,
+    selectedFolder,
+    discussionKind,
+    fetchFeed,
+  ]);
+
+  // Smooth infinite scroll (triggers 400px before bottom)
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || cursor === null || loading || loadingMore) return;
+    if (activeTab === "history" || activeTab === "briefing" || activeTab === "leaderboard" || activeTab === "discussions") {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !loadingMore && cursor !== null) {
+          fetchFeed({
+            tab: activeTab,
+            cursorVal: cursor,
+            append: true,
+            search: activeSearch,
+            sourceId: selectedSource?.id || "",
+            domain: selectedDomain,
+            region: selectedRegion,
+            folder: selectedFolder,
+            kindFilter: discussionKind,
+          });
+        }
+      },
+      { rootMargin: "400px" }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    cursor,
+    loading,
+    loadingMore,
     activeTab,
     activeSearch,
     selectedSource,
@@ -952,7 +1114,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
         )}
 
         {/* Main Content Canvas */}
-        <div className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+        <div className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10 space-y-5">
           {/* Header Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
@@ -1412,6 +1574,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                     layout={layoutMode}
                     existingFolders={bookmarkFolders.map((f) => f.label)}
                     onOpenReader={(p) => handleOpenReader(p, false)}
+                    onPrefetch={handlePrefetchPost}
                     onOpenComments={(p) => handleOpenReader(p, true)}
                     onLike={handleLike}
                     onRepost={handleRepost}
@@ -1421,7 +1584,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
               </div>
 
               {cursor !== null && activeTab !== "history" && activeTab !== "briefing" && (
-                <div className="flex justify-center pt-2">
+                <div ref={loadMoreRef} className="flex justify-center pt-2">
                   <button
                     type="button"
                     onClick={() =>
@@ -1449,10 +1612,48 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
         </div>
       </div>
 
-      {/* Slide-Over Reader Drawer with Active Learning Threads & Attention Continuations */}
+      {/* Mobile PWA Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-[#0B0E14]/95 backdrop-blur-md border-t border-[#1E2430] grid grid-cols-5 px-1"
+      >
+        {[
+          { id: "briefing" as FeedTab, label: "Briefing", icon: Sun },
+          { id: "for-you" as FeedTab, label: "For You", icon: Sparkles },
+          { id: "discussions" as FeedTab, label: "Discuss", icon: MessageSquareText },
+          { id: "bookmarks" as FeedTab, label: "Saved", icon: Bookmark },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => selectTab(item.id)}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
+                active ? "text-indigo-400" : "text-slate-400"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setShowDirectory(true)}
+          className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-400 hover:text-indigo-400 transition-colors"
+        >
+          <Compass className="w-4 h-4" />
+          <span>Channels</span>
+        </button>
+      </nav>
+
+      {/* Slide-Over Reader Drawer with Active Learning Threads & Connected Reading */}
       <ReaderDrawer
         post={activePost}
         focusComments={focusComments}
+        prefetchedContent={prefetchedContent}
         onClose={() => setActivePost(null)}
         onSelectRelatedPost={(related) => handleOpenReader(related, false)}
         onLike={handleLike}

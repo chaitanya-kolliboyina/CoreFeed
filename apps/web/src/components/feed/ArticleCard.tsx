@@ -24,6 +24,7 @@ interface ArticleCardProps {
   layout: LayoutMode;
   existingFolders: string[];
   onOpenReader: (post: PostItem) => void;
+  onPrefetch?: (postId: string) => void;
   onLike: (postId: string) => void;
   onRepost: (postId: string) => void;
   onSave: (postId: string, label?: string) => void;
@@ -37,6 +38,7 @@ export default function ArticleCard({
   layout,
   existingFolders,
   onOpenReader,
+  onPrefetch,
   onLike,
   onRepost,
   onSave,
@@ -120,6 +122,8 @@ export default function ArticleCard({
     return (
       <article
         onClick={() => onOpenReader(post)}
+        onMouseEnter={() => onPrefetch?.(post.id)}
+        onFocus={() => onPrefetch?.(post.id)}
         className={`group relative bg-[#12161F] border rounded-2xl p-4 sm:p-5 flex items-start justify-between gap-4 cursor-pointer transition-all hover:border-slate-600/80 hover:bg-[#151A25] ${
           post.isRead ? "border-[#1B202C] opacity-80" : "border-[#1E2430]"
         }`}
@@ -277,6 +281,8 @@ export default function ArticleCard({
   return (
     <article
       onClick={() => onOpenReader(post)}
+      onMouseEnter={() => onPrefetch?.(post.id)}
+      onFocus={() => onPrefetch?.(post.id)}
       className={`group relative bg-[#12161F] border rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all duration-200 hover:border-slate-600/80 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/30 ${
         post.isRead ? "border-[#1B202C] opacity-85" : "border-[#1E2430]"
       }`}

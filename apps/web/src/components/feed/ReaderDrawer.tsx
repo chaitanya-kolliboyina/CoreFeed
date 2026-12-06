@@ -28,6 +28,7 @@ import {
 interface ReaderDrawerProps {
   post: PostItem | null;
   focusComments?: boolean;
+  prefetchedContent?: Record<string, string | null>;
   onClose: () => void;
   onSelectRelatedPost: (post: PostItem) => void;
   onLike: (postId: string) => void;
@@ -46,6 +47,7 @@ const THREAD_KINDS = [
 export default function ReaderDrawer({
   post,
   focusComments = false,
+  prefetchedContent,
   onClose,
   onSelectRelatedPost,
   onLike,
@@ -66,6 +68,10 @@ export default function ReaderDrawer({
   const [replyText, setReplyText] = useState("");
   const [submittingReply, setSubmittingReply] = useState(false);
 
+  // On-demand article contentHtml state (uses hover-prefetched cache if available)
+  const [loadedHtml, setLoadedHtml] = useState<string | null | undefined>(undefined);
+  const [contentLoading, setContentLoading] = useState(false);
+
   // Attention-based related articles (continuations + cross-domain bridges)
   const [continuations, setContinuations] = useState<PostItem[]>([]);
   const [bridges, setBridges] = useState<PostItem[]>([]);
@@ -84,21 +90,40 @@ export default function ReaderDrawer({
     if (!post) return;
     let cancelled = false;
 
+    const cachedHtml =
+      post.contentHtml !== undefined
+        ? post.contentHtml
+        : prefetchedContent && post.id in prefetchedContent
+        ? prefetchedContent[post.id]
+        : undefined;
+
+    setLoadedHtml(cachedHtml);
+    setContentLoading(cachedHtml === undefined);
+
     async function loadDrawerData() {
       setThreadsLoading(true);
       setRelatedLoading(true);
       try {
-        const [threadsRes, relatedRes] = await Promise.all([
+        const requests: Promise<Response>[] = [
           fetch(`/api/threads?postId=${post!.id}`),
           fetch(`/api/posts/${post!.id}/related`),
-        ]);
-        if (threadsRes.ok && !cancelled) {
+        ];
+        if (cachedHtml === undefined) {
+          requests.push(fetch(`/api/posts/${post!.id}`));
+        }
+
+        const [threadsRes, relatedRes, contentRes] = await Promise.all(requests);
+        if (threadsRes?.ok && !cancelled) {
           setThreads(await threadsRes.json());
         }
-        if (relatedRes.ok && !cancelled) {
+        if (relatedRes?.ok && !cancelled) {
           const rel = await relatedRes.json();
           setContinuations(rel.continuations || []);
           setBridges(rel.bridges || []);
+        }
+        if (contentRes?.ok && !cancelled) {
+          const detail = await contentRes.json();
+          setLoadedHtml(detail.contentHtml ?? null);
         }
       } catch (err) {
         console.error("Failed to load reader drawer data:", err);
@@ -106,6 +131,7 @@ export default function ReaderDrawer({
         if (!cancelled) {
           setThreadsLoading(false);
           setRelatedLoading(false);
+          setContentLoading(false);
         }
       }
     }
@@ -114,7 +140,7 @@ export default function ReaderDrawer({
     return () => {
       cancelled = true;
     };
-  }, [post]);
+  }, [post, prefetchedContent]);
 
   useEffect(() => {
     if (focusComments && post) {
@@ -344,10 +370,16 @@ export default function ReaderDrawer({
           </div>
 
           {/* Article Body / Summary */}
-          {post.contentHtml ? (
+          {contentLoading ? (
+            <div className="space-y-3 py-2 animate-pulse">
+              <div className="h-3.5 w-full bg-[#181D29] rounded" />
+              <div className="h-3.5 w-11/12 bg-[#181D29] rounded" />
+              <div className="h-3.5 w-4/5 bg-[#181D29] rounded" />
+            </div>
+          ) : loadedHtml ? (
             <div
               className="reader-prose text-sm"
-              dangerouslySetInnerHTML={{ __html: post.contentHtml }}
+              dangerouslySetInnerHTML={{ __html: loadedHtml }}
             />
           ) : (
             <div className="bg-[#0B0E14] border border-[#1E2430] rounded-xl p-5 space-y-3">

@@ -18,7 +18,10 @@ export const prisma = new Proxy({} as PrismaClient, {
           process.env.DATABASE_URL ||
           'postgresql://dummy:dummy@localhost:5432/dummy';
         prismaInstance = new PrismaClient({
-          log: ['query'],
+          log:
+            process.env.PRISMA_LOG_QUERIES === 'true'
+              ? ['query', 'error', 'warn']
+              : ['error'],
           datasources: {
             db: {
               url: databaseUrl,

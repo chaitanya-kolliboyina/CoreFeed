@@ -25,6 +25,8 @@ export async function GET(request: Request) {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
+    const needsAttention = tab === "for-you" || tab === "briefing" || tab === "deep-dives";
+
     const [
       userMeta,
       userInterests,
@@ -47,24 +49,28 @@ export async function GET(request: Request) {
         where: { userId },
         select: { postId: true, createdAt: true },
       }),
-      prisma.readEvent.findMany({
-        where: { userId },
-        orderBy: { createdAt: "desc" },
-        take: 3,
-        include: {
-          post: {
-            select: {
-              id: true,
-              title: true,
-              publishedAt: true,
-              termVector: true,
-              tags: {
-                include: { tag: { select: { id: true, slug: true, label: true, domain: true } } },
+      needsAttention
+        ? prisma.readEvent.findMany({
+            where: { userId },
+            orderBy: { createdAt: "desc" },
+            take: 3,
+            include: {
+              post: {
+                select: {
+                  id: true,
+                  title: true,
+                  publishedAt: true,
+                  termVector: true,
+                  tags: {
+                    include: {
+                      tag: { select: { id: true, slug: true, label: true, domain: true } },
+                    },
+                  },
+                },
               },
             },
-          },
-        },
-      }),
+          })
+        : Promise.resolve([]),
       prisma.like.findMany({
         where: { userId },
         select: { postId: true },
@@ -133,31 +139,10 @@ export async function GET(request: Request) {
       });
     }
 
-    if (sourceId) {
-      whereClauses.push({ sourceId });
-    }
-
-    if (domain) {
-      whereClauses.push({
-        tags: {
-          some: {
-            tag: { domain },
-          },
-        },
-      });
-    }
-
-    if (region && region !== "All") {
-      whereClauses.push({
-        source: { region },
-      });
-    }
-
-    if (tab === "deep-dives") {
-      whereClauses.push({
-        wordCount: { gte: 800 },
-      });
-    }
+    if (sourceId) whereClauses.push({ sourceId });
+    if (domain) whereClauses.push({ tags: { some: { tag: { domain } } } });
+    if (region && region !== "All") whereClauses.push({ source: { region } });
+    if (tab === "deep-dives") whereClauses.push({ wordCount: { gte: 800 } });
 
     if (tab === "bookmarks") {
       const targetSavedIds = saves
@@ -171,12 +156,48 @@ export async function GET(request: Request) {
 
     const where = whereClauses.length > 0 ? { AND: whereClauses } : {};
 
+    // Explicitly omit heavy `contentHtml` from feed list queries (loaded on-demand via /api/posts/[id])
     const posts = await prisma.post.findMany({
       where,
-      include: {
-        source: true,
+      select: {
+        id: true,
+        sourceId: true,
+        title: true,
+        url: true,
+        author: true,
+        excerpt: true,
+        imageUrl: true,
+        publishedAt: true,
+        wordCount: true,
+        reflectionPrompt: true,
+        termVector: needsAttention,
+        createdAt: true,
+        source: {
+          select: {
+            id: true,
+            name: true,
+            siteUrl: true,
+            feedUrl: true,
+            region: true,
+            hasFullFeed: true,
+          },
+        },
         tags: {
-          include: { tag: true },
+          select: {
+            postId: true,
+            tagId: true,
+            weight: true,
+            origin: true,
+            tag: {
+              select: {
+                id: true,
+                slug: true,
+                label: true,
+                pillar: true,
+                domain: true,
+              },
+            },
+          },
         },
         _count: {
           select: {
@@ -188,21 +209,11 @@ export async function GET(request: Request) {
         },
       },
       orderBy: { publishedAt: "desc" },
-      take: 300,
+      take: 140,
     });
 
-    type CandidatePost = Omit<(typeof posts)[number], "_count"> & {
-      _count?: {
-        likes: number;
-        comments: number;
-        reposts: number;
-        insightThreads?: number;
-      };
-      score?: number;
-      attentionBoost?: number;
-    };
-
-    let orderedPosts: CandidatePost[] = posts;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let orderedPosts: any[] = posts;
 
     if (tab === "popular") {
       orderedPosts = [...posts].sort((a, b) => {
@@ -229,16 +240,17 @@ export async function GET(request: Request) {
         (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
       );
     } else if (tab === "briefing") {
-      // Finite Daily Briefing: top 8 highest-signal unread articles tuned to Learning Intent + Attention
       const unread = posts.filter((p) => !readPostSet.has(p.id));
-      const ranked = rankPosts(unread, interestTagIds, [], followedSourceIds, {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const ranked = rankPosts(unread as any, interestTagIds, [], followedSourceIds, {
         learningTagIds,
         recentAnchors,
         applySourceCap: true,
       });
       orderedPosts = ranked.slice(0, 8);
     } else {
-      orderedPosts = rankPosts(posts, interestTagIds, readPostIds, followedSourceIds, {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      orderedPosts = rankPosts(posts as any, interestTagIds, readPostIds, followedSourceIds, {
         learningTagIds,
         recentAnchors,
         applySourceCap: true,
@@ -251,17 +263,7 @@ export async function GET(request: Request) {
     const nextCursor = hasMore ? cursor + effectiveLimit : null;
 
     const latestPostAt =
-      posts.length > 0
-        ? posts
-            .reduce(
-              (latest, p) =>
-                new Date(p.publishedAt).getTime() > latest.getTime()
-                  ? new Date(p.publishedAt)
-                  : latest,
-              new Date(posts[0].publishedAt)
-            )
-            .toISOString()
-        : null;
+      posts.length > 0 ? new Date(posts[0].publishedAt).toISOString() : null;
 
     const payloadPosts = sliced.map((post) => {
       const sortedTags = [...post.tags].sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1));
@@ -274,7 +276,6 @@ export async function GET(request: Request) {
         url: post.url,
         author: post.author,
         excerpt: post.excerpt,
-        contentHtml: post.contentHtml,
         imageUrl: post.imageUrl,
         publishedAt: post.publishedAt,
         wordCount: post.wordCount,
@@ -285,7 +286,7 @@ export async function GET(request: Request) {
           siteUrl: post.source.siteUrl,
           region: post.source.region,
         },
-        tags: sortedTags.map((t) => ({
+        tags: sortedTags.slice(0, 5).map((t) => ({
           id: t.tag.id,
           slug: t.tag.slug,
           label: t.tag.label,
@@ -303,7 +304,6 @@ export async function GET(request: Request) {
         commentsCount: post._count?.comments || 0,
         repostsCount: post._count?.reposts || 0,
         threadsCount: post._count?.insightThreads || 0,
-        score: post.score ?? 0,
       };
     });
 

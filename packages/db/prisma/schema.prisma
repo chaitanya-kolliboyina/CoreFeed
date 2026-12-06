@@ -79,6 +79,9 @@ model Tag {
   users   UserTag[]
   sources SourceTag[]
   posts   PostTag[]
+
+  @@index([domain])
+  @@index([pillar])
 }
 
 model UserTag {
@@ -135,6 +138,9 @@ model Post {
   saves          Save[]
   readEvents     ReadEvent[]
   insightThreads InsightThread[]
+
+  @@index([publishedAt(sort: Desc)])
+  @@index([sourceId, publishedAt(sort: Desc)])
 }
 
 model PostTag {
@@ -146,6 +152,7 @@ model PostTag {
   tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([postId, tagId])
+  @@index([tagId])
 }
 
 model Like {
@@ -156,6 +163,7 @@ model Like {
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@id([userId, postId])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model Comment {
@@ -177,6 +185,7 @@ model Repost {
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@id([userId, postId])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model Save {
@@ -188,6 +197,7 @@ model Save {
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@id([userId, postId])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model ReadEvent {
@@ -203,6 +213,7 @@ model ReadEvent {
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@id([userId, postId])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model XpEvent {
@@ -234,6 +245,9 @@ model InsightThread {
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   replies   ThreadReply[]
   upvotes   ThreadUpvote[]
+
+  @@index([postId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
 }
 
 model ThreadReply {

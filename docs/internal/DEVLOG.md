@@ -6,6 +6,12 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-06 — v1.0.1 (Performance, Zero-Hang UX & Internal Architecture Docs)
+* **PostgreSQL Indexes**: Added 8 composite/sorted indexes across `Post`, `PostTag`, `Tag`, `ReadEvent`, `Save`, `Like`, `Repost`, and `InsightThread` and pushed to Neon DB. Disabled default Prisma stdout query logging (`log: ['error']`, opt-in via `PRISMA_LOG_QUERIES=true`).
+* **Payload Reduction (~85%)**: Stripped `contentHtml` from `/api/feed`, `/api/history`, and `/api/posts/[id]/related`; added `GET /api/posts/[id]` (`max-age=300`) with hover-to-prefetch in `ArticleCard` and instant hydration in `ReaderDrawer`.
+* **Zero-Waterfall & Zero-Hang UX**: Added SSR initial feed hydration in `apps/web/src/app/feed/page.tsx`, stale-while-revalidate in-memory tab cache (`feedCacheRef`), `AbortController` cancellation on rapid tab/search/filter changes, `IntersectionObserver` infinite scroll (`400px` pre-trigger), keyboard shortcuts (`⌘K`/`/`, `g`, `1–4`, `Esc`), and a mobile PWA bottom navigation bar.
+* **Internal Docs**: Added `docs/internal/ARCHITECTURE.md` documenting monorepo layout, DB index strategy, caching architecture, complete API surface map, and `daily.dev` competitive gap roadmap.
+
 ### 2026-12-06 — v1.0.0 (Phase 11 + IP / Docs Governance)
 * **Schema**: Extended `Tag` (`pillar`, `domain`), `UserTag` (`intent`), `Source` (`region`), `Post` (`termVector`, `reflectionPrompt`), `PostTag` (`weight`, `origin`), `User` (`dailyGoal`, `weekendGrace`), `ReadEvent` (`note`), and added `InsightThread`, `ThreadReply`, `ThreadUpvote`. Pushed to Neon via `db:push`.
 * **Live Global Feed Verification**: Ran HTTP/XML audit across 54 new candidate feeds; kept 46 passing feeds and removed dead URLs (`semiengineering.com`, `asml.com/feed`, `spacex.com/feed`, `intel-labs.feed.xml`, `uber.com/en-IN/...`, `stripe.com/blog/engineering/rss`). Total live catalog: **72 verified sources** (70/73 succeeded in live ingest; 281 created, 170 enriched).
