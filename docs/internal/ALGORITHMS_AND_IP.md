@@ -41,8 +41,8 @@
 * **Balanced 3-Pool Candidate Retrieval (`/api/feed` & `/feed` SSR)**:
   * Pulls up to `110` Core Stack posts + `130` Skills-to-Learn posts + `100` global posts in parallel and deduplicates them — eliminating starvation where high-frequency news wires previously pushed slower weekly engineering blogs out of the top 160 rows.
 * **Tech-First Content Signal (`evaluateContentSignal`)**:
-  * **Source Authority Tiers**: `engineering` (`+65`), `research` (`+55`), `tech-trade` (`+12`), `general-news` (`-35`).
-  * **Technical Content Density**: Regex lexicon scanning title (`2×`) and excerpt (`1×`) for systems/silicon/AI/science terminology (up to `+50`).
+  * **Source Authority Tiers**: `engineering` (`+65`) and `research` (`+65`) are scored as strict equals (so peer-reviewed chemical, dairy, materials, energy, biotech, neuroscience, and physics journals compete on equal footing with software blogs); `tech-trade` (`+18`), `general-news` (`-35`).
+  * **Cross-Disciplinary Technical Density**: Symmetrical regex lexicon covering all 20 domains (software/systems, AI/RecSys, silicon/VLSI, energy/nuclear/grid, chemical/petrochemical catalysis, materials/civil/mechanical, aerospace/robotics, biotech/biochemistry/compbio, food/agri/dairy process science, quantum, neuroscience/cognition, and mathematics) scanning title (`2×`) and excerpt (`1×`) (up to `+50`).
   * **Business / VC Funding / PR / Pop-Fluff Demotion**: Regex detector for funding rounds, valuations, contracts, CEO interviews, layoffs, politics, entertainment trailers, and pop-psychology clickbait (`-75` to `-200`, half-cushioned if the post has `>= 3` deep technical hits). Articles remain searchable and accessible in `Latest` / channel views without hijacking core engineering feeds.
   * **Substantive Depth Bonus**: `wordCount >= 1000` (`+28`), `>= 400` (`+16`), short non-research blurbs `< 110w` (`-26`).
 * **Scoring Breakdown (`rankPosts`)**:

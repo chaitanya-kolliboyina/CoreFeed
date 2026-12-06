@@ -6,6 +6,13 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-07 — v1.2.1 (Cross-Disciplinary Technical Parity Across All 20 Domains + 10 Peer-Reviewed Non-Software Journals)
+* **Equalized Technical Scoring Across All 20 Domains (`apps/web/src/lib/contentSignal.ts`)**:
+  * Raised `research` source tier to `+65` (equal to `engineering` blogs) so hard-science & non-software engineering publications compete on equal footing with software engineering blogs.
+  * Expanded `TECHNICAL_PATTERNS` symmetrically across Chemical/Petrochemical, Energy/Nuclear/Grid, Materials/Civil/Mechanical, Aerospace/Robotics, Biotech/Biochemistry/CompBio, Food/Agri/Dairy Science, Quantum, Neuroscience/Cognitive Science, and Mathematics, while keeping business/M&A/retail-sales demotion uniform across all industries.
+  * Renamed focus pill in `FeedView.tsx` from `"All Tech"` to `"All Domains"`.
+* **10 New Peer-Reviewed Non-Software Feeds (`packages/db/prisma/seed.ts`)**: Live-verified and added *Nature Materials, Nature Chemistry, PLOS Computational Biology, Phys.org Chemistry, Phys.org Physics & Quantum, MIT News Engineering & Energy, IEEE Spectrum Energy & Power, Journal of Dairy Science, Chemical Engineering Journal,* and *Food Chemistry* (bringing CoreFeed to **100 live-verified global sources**).
+
 ### 2026-12-07 — v1.2.0 (Tech-First Ranking, Core vs. Learning Focus, Distinct Tabs & 19 New Engineering Blogs)
 * **Root Cause Analysis (Feed Quality & Static Tabs)**:
   * High-frequency news/PR/pop-psychology sites (`PsyPost`, `CleanTechnica`, `Ars Technica`, `Quantum Computing Report`, `OilPrice`) published 10–25 blurbs/48h and saturated the `take: 160` newest-first candidate window, starving weekly engineering blogs.

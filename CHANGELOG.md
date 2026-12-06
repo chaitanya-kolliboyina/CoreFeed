@@ -7,6 +7,16 @@ This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a C
 
 ---
 
+## [1.2.1] - 2026-12-07
+
+### Added
+- **10 Peer-Reviewed Scientific & Engineering Journals**: Added *Nature Materials, Nature Chemistry, PLOS Computational Biology, Phys.org Chemistry, Phys.org Physics & Quantum, MIT News Engineering & Energy, IEEE Spectrum Energy & Power, Journal of Dairy Science, Chemical Engineering Journal,* and *Food Chemistry* — bringing CoreFeed to **100 verified global sources**.
+
+### Improved
+- **Equal Technical Priority Across All 20 Domains**: Deep technical articles in chemical, petrochemical, energy/nuclear, materials, civil, biotech, dairy/food science, quantum, neuroscience, and mathematics now carry the exact same technical priority as software engineering articles, while corporate investment and retail news across every field takes a back seat.
+
+---
+
 ## [1.2.0] - 2026-12-07
 
 ### Added

@@ -1424,7 +1424,7 @@ export default function FeedView({
                 <div className="inline-flex items-center bg-[#12161F] border border-[#1E2430] rounded-xl p-0.5">
                   {(
                     [
-                      { id: "all", label: "All Tech" },
+                      { id: "all", label: "All Domains" },
                       { id: "core", label: "Core Stack" },
                       { id: "learning", label: "Skills to Learn" },
                     ] as const

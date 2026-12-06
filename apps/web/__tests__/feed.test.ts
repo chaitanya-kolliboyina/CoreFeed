@@ -188,6 +188,35 @@ describe("Feed Ranking Algorithm & Career Resilience", () => {
     expect(ranked[0].id).toBe("eng-1");
   });
 
+  it("should treat technical articles across non-software domains (chemical, dairy, energy, biotech) as first-class equals to software", () => {
+    const chemSignal = evaluateContentSignal({
+      title: "Zeolite Electrocatalysis and Membrane Distillation for Low-Energy Ammonia Synthesis",
+      excerpt: "Reaction kinetics and thermodynamics benchmarks in continuous petrochemical reactor design.",
+      wordCount: 950,
+      source: createMockSource("nchem", "Nature Chemistry"),
+    });
+    const dairySignal = evaluateContentSignal({
+      title: "Precision Fermentation and Ultrafiltration of Casein Micelles in Dairy Processing",
+      excerpt: "Membrane filtration kinetics and whey protein emulsification improve cold chain stability.",
+      wordCount: 950,
+      source: createMockSource("jds", "Journal of Dairy Science"),
+    });
+    const dairyBusinessSignal = evaluateContentSignal({
+      title: "Global Dairy Corp Announces $850 Million Acquisition to Expand Retail Market Share",
+      excerpt: "Quarterly earnings and investor valuation jump after strategic partnership.",
+      wordCount: 950,
+      source: createMockSource("dr", "DairyReporter"),
+    });
+
+    expect(chemSignal.sourceTier).toBe("research");
+    expect(chemSignal.isBusinessOrFluff).toBe(false);
+    expect(chemSignal.totalAdjustment).toBeGreaterThanOrEqual(110);
+
+    expect(dairySignal.isBusinessOrFluff).toBe(false);
+    expect(dairySignal.totalAdjustment).toBeGreaterThan(dairyBusinessSignal.totalAdjustment + 120);
+    expect(dairyBusinessSignal.isBusinessOrFluff).toBe(true);
+  });
+
   it("should enforce strict 1-per-source cap in top 10 and separate Daily Briefing from Popular", () => {
     const now = new Date();
     const posts = Array.from({ length: 12 }).map((_, i) => ({

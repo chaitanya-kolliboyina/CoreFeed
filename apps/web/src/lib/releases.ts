@@ -17,6 +17,23 @@ export interface ReleaseEntry {
  */
 export const PUBLIC_RELEASES: ReleaseEntry[] = [
   {
+    version: "v1.2.1",
+    date: "December 7, 2026",
+    title: "Cross-Disciplinary Technical Parity & 100 Verified Global Sources",
+    summary:
+      "Technical depth now applies equally across all 20 engineering and scientific disciplines — from chemical catalysis and dairy process science to materials, energy, biotech, and software.",
+    changes: [
+      {
+        category: "New",
+        text: "Added 10 peer-reviewed scientific & engineering journals including Nature Materials, Nature Chemistry, PLOS Computational Biology, Chemical Engineering Journal, Journal of Dairy Science, Food Chemistry, MIT Engineering, and IEEE Power & Energy (100 verified sources total).",
+      },
+      {
+        category: "Improved",
+        text: "Equalized technical-first curation across every domain so non-software engineering and research articles rank on equal footing with software blogs, while business/funding headlines stay cleanly separated.",
+      },
+    ],
+  },
+  {
     version: "v1.2.0",
     date: "December 7, 2026",
     title: "Tech-First Feed Curation, Core vs. Learning Focus & 19 New Engineering Blogs",
