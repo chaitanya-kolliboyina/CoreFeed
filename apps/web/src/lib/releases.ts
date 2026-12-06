@@ -17,6 +17,27 @@ export interface ReleaseEntry {
  */
 export const PUBLIC_RELEASES: ReleaseEntry[] = [
   {
+    version: "v1.1.1",
+    date: "December 7, 2026",
+    title: "Email & Password Accounts, OAuth Linking & Smoother Updates",
+    summary:
+      "Sign up or sign in directly with email and password alongside GitHub and Google, with clearer authentication feedback and faster app updates.",
+    changes: [
+      {
+        category: "New",
+        text: "Email & Password Sign-Up & Sign-In right on /login, in addition to GitHub and Google OAuth.",
+      },
+      {
+        category: "Fixed",
+        text: "Seamless account linking when signing in across providers with the same email, plus clear inline error messages on /login.",
+      },
+      {
+        category: "Fixed",
+        text: "Improved PWA asset caching so new updates apply cleanly without stale-bundle errors.",
+      },
+    ],
+  },
+  {
     version: "v1.1.0",
     date: "December 7, 2026",
     title: "Engineering Notebook, Pinned Custom Feeds, Multi-Word Search & New-Tab Extension",

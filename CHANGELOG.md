@@ -7,6 +7,17 @@ This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a C
 
 ---
 
+## [1.1.1] - 2026-12-07
+
+### Added
+- **Email & Password Sign-Up & Sign-In**: Create an account or sign in directly with email and password on `/login`, alongside GitHub and Google OAuth.
+
+### Fixed
+- **Seamless Account Linking & Clear Login Feedback**: Signing in with GitHub or Google using an existing email now links cleanly, and `/login` displays clear inline messages if an authentication step fails.
+- **Instant Workspace Updates**: Improved PWA caching so app updates apply smoothly without stale-bundle errors.
+
+---
+
 ## [1.1.0] - 2026-12-07
 
 ### Added

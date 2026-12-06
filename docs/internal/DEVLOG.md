@@ -79,8 +79,10 @@ pnpm test                    # Full suite (requires network access to Neon for d
 * **GitHub Actions**: `.github/workflows/ingest.yml` runs every 2 hours (`0 */2 * * *`). Requires `DATABASE_URL` in GitHub Repo Secrets.
 * **Vercel Cron**: `vercel.json` triggers `GET /api/ingest` daily (`0 6 * * *`). Set `CRON_SECRET` in Vercel Environment Variables.
 
-### 5. Release Checklist (How to Cut a New Version)
-1. Update `docs/internal/DEVLOG.md` with technical details & any schema/bug notes.
-2. Update `docs/internal/ALGORITHMS_AND_IP.md` if ranking weights, classifier rules, or XP formulas changed.
-3. Add a clean, outcome-focused user entry to `CHANGELOG.md` and `apps/web/src/lib/releases.ts` (zero IP or formula details!).
-4. Run unit tests + `pnpm build`, tag release (`git tag vX.Y.Z`), and push to `main`.
+### 5. Mandatory Pre-Push & Release Checklist (Every Run)
+Before **every** `git commit` & `git push` to the remote repository:
+1. Update `docs/internal/DEVLOG.md` with technical details, root causes, and any schema/bug notes from the run.
+2. Update `docs/internal/ARCHITECTURE.md` if routes, DB models/indexes, caching layers, or packages changed.
+3. Update `docs/internal/ALGORITHMS_AND_IP.md` if ranking weights, classifier rules, or XP formulas changed.
+4. Add a clean, outcome-focused user entry to `CHANGELOG.md` and `apps/web/src/lib/releases.ts` (strictly zero internal IP or formula details!).
+5. Run unit tests + build verification, then commit and push to `main`.
