@@ -151,7 +151,7 @@ export default function OnboardingPage() {
         <p className="text-sm text-slate-400 mt-1.5 mb-5">
           {step === 1
             ? "Select topics you work in today so CoreFeed keeps you effortlessly up to date."
-            : "Pick skills you're NOT yet an expert in (e.g. LLM Hosting, VLSI, Energy Grid, Dairy/BioTech, Neuroscience). CoreFeed gives your Learning Goals priority so you build career resilience."}
+            : "Pick skills and fields you want to grow into next (e.g. AI Hosting, VLSI, Energy Grid, Dairy/BioTech, Neuroscience). CoreFeed shapes your daily briefing around helping you master them."}
         </p>
 
         {/* Pillar Filters + Search */}

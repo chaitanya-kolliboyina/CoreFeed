@@ -1,0 +1,61 @@
+# CoreFeed — Internal Development Log & Maintenance Runbook
+
+> **DEVELOPER ONLY** — Chronological engineering log, bug postmortems, schema history, and operational runbook for maintaining CoreFeed. User-facing release notes live in root `CHANGELOG.md` and `apps/web/src/lib/releases.ts`.
+
+---
+
+## Engineering & Bug Fix Log
+
+### 2026-12-06 — v1.0.0 (Phase 11 + IP / Docs Governance)
+* **Schema**: Extended `Tag` (`pillar`, `domain`), `UserTag` (`intent`), `Source` (`region`), `Post` (`termVector`, `reflectionPrompt`), `PostTag` (`weight`, `origin`), `User` (`dailyGoal`, `weekendGrace`), `ReadEvent` (`note`), and added `InsightThread`, `ThreadReply`, `ThreadUpvote`. Pushed to Neon via `db:push`.
+* **Live Global Feed Verification**: Ran HTTP/XML audit across 54 new candidate feeds; kept 46 passing feeds and removed dead URLs (`semiengineering.com`, `asml.com/feed`, `spacex.com/feed`, `intel-labs.feed.xml`, `uber.com/en-IN/...`, `stripe.com/blog/engineering/rss`). Total live catalog: **72 verified sources** (70/73 succeeded in live ingest; 281 created, 170 enriched).
+* **Build Fix**: Fixed ES5 `MapIterator` spread error in `apps/web/src/lib/attention.ts` using `Array.from(...)` to satisfy `tsconfig.json` without `downlevelIteration`.
+* **Security / IP Hygiene**:
+  * Gated `CredentialsProvider` (`Dev Sandbox`) in `apps/web/src/lib/auth.ts` so it is disabled in production (`NODE_ENV === "production"`), and converted `/login` to a dynamic Server Component (`LoginForm.tsx`).
+  * Removed internal relevance simulator and internal algorithm terminology (`TF-IDF`, `Attention`, XP weights) from public UI (`LandingView.tsx`, `FeedView.tsx`, `ReaderDrawer.tsx`, `onboarding/page.tsx`).
+  * Split public release notes (`CHANGELOG.md` + `/changelog`) from private IP/dev docs (`docs/internal/`).
+
+### 2026-12-06 — v0.9.0 (Phase 10 + PWA)
+* **PWA**: Added `apps/web/src/app/manifest.ts`, generated PNG icons (`180`, `192`, `512`, `512-maskable`) in `apps/web/public/icons/`, added network-first `public/sw.js` (skipping `/api/*`), `/offline` fallback, and `no-cache` headers for `/sw.js` in `next.config.mjs`.
+* **Auth Flow Fix**: Fixed post-login redirect loop where `callbackUrl: "/"` bounced users back to the landing page and skipped `/onboarding`. Updated login callbacks to `/feed` and added server-side `interests === 0` redirect to `/onboarding` in `apps/web/src/app/feed/page.tsx`.
+* **Ingest Exit Fix**: Added explicit `process.exit(0)` after `prisma.$disconnect()` in `packages/ingest/index.ts` (HTTP keep-alive sockets previously kept the CLI event loop open after finishing) and switched `postTag.upsert` loops to batched `createMany({ skipDuplicates: true })`.
+* **Leaderboard & History Bug Fixes**: Fixed cumulative XP formula in leaderboard (`(level - 1) * level * 50 + xp`), added real Prisma `_count` to `/api/history`, and synced optimistic updates across feed & history views.
+* **Typography Fix**: Removed `Arial, Helvetica` override in `apps/web/src/app/globals.css` so Next.js `Inter` applies cleanly everywhere.
+
+### 2026-08-21 to 2026-08-23 — v0.1.0 to v0.5.0 (Phases 1–9)
+* **Vercel Prisma Engine Fix**: Added `binaryTargets = ["native", "rhel-openssl-3.0.x"]` in `packages/db/prisma/schema.prisma` and lazy PrismaClient Proxy in `packages/db/index.ts` to resolve Vercel serverless query engine resolution errors.
+* **Core Platform**: Scaffolded pnpm monorepo (`apps/web`, `packages/db`, `packages/ingest`), NextAuth (GitHub, Google, dev credentials), Neon PostgreSQL schema, RSS ingestion with Readability, ranked feed, bookmarks with custom folders, comments, likes, reposts, settings page, and landing page.
+
+---
+
+## Operational Maintenance Runbook
+
+### 1. Local Development
+```bash
+pnpm dev                     # Start Next.js dev server at http://localhost:3000
+pnpm build                   # Generate Prisma client + verify production Next.js build
+```
+
+### 2. Database & Content Operations
+```bash
+pnpm --filter @repo/db run db:push      # Push schema.prisma changes to Neon DB
+pnpm --filter @repo/db run db:generate  # Regenerate Prisma Client
+pnpm --filter @repo/db run db:seed      # Sync 20-domain taxonomy & 72 verified sources
+pnpm --filter @repo/ingest start        # Run full live RSS ingestion (30-day window)
+```
+
+### 3. Testing
+```bash
+pnpm exec vitest run apps/web/__tests__/feed.test.ts apps/web/__tests__/classifier.test.ts apps/web/__tests__/auth.test.ts packages/ingest/__tests__/parser.test.ts
+pnpm test                    # Full suite (requires network access to Neon for db.test.ts)
+```
+
+### 4. Scheduled Ingestion
+* **GitHub Actions**: `.github/workflows/ingest.yml` runs every 2 hours (`0 */2 * * *`). Requires `DATABASE_URL` in GitHub Repo Secrets.
+* **Vercel Cron**: `vercel.json` triggers `GET /api/ingest` daily (`0 6 * * *`). Set `CRON_SECRET` in Vercel Environment Variables.
+
+### 5. Release Checklist (How to Cut a New Version)
+1. Update `docs/internal/DEVLOG.md` with technical details & any schema/bug notes.
+2. Update `docs/internal/ALGORITHMS_AND_IP.md` if ranking weights, classifier rules, or XP formulas changed.
+3. Add a clean, outcome-focused user entry to `CHANGELOG.md` and `apps/web/src/lib/releases.ts` (zero IP or formula details!).
+4. Run unit tests + `pnpm build`, tag release (`git tag vX.Y.Z`), and push to `main`.

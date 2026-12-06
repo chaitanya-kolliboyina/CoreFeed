@@ -21,27 +21,27 @@ import { DOMAINS, PILLARS, TAXONOMY_TAGS } from "@repo/db/taxonomy";
 const PILLAR_HIGHLIGHTS = [
   {
     icon: GitBranch,
-    title: "Attention-Style Learning Flow",
+    title: "Connected Reading Paths",
     description:
-      "TF-IDF article-to-article attention links continuation reads and cross-domain bridges inside the reader so you master concepts without distraction.",
+      "Follow ideas naturally from one piece to the next without losing focus, and discover how breakthroughs connect across neighboring fields.",
   },
   {
     icon: MessageSquareText,
-    title: "Active Learning & Insight Threads",
+    title: "Learn Through Discussion",
     description:
-      "Passive clicks earn minimal XP. Analyzing trade-offs, asking questions, and answering fellow engineers builds real Domain Mastery.",
+      "Turn passive reading into real mastery. Share your takeaways, ask technical questions, and learn alongside curious builders.",
   },
   {
     icon: GraduationCap,
-    title: "Core Industry + Career Resilience",
+    title: "Grow Beyond One Specialty",
     description:
-      "Separate what you already work on from the new fields you want to learn next — giving your growth skills higher priority in your feed.",
+      "Stay sharp in your current industry while steadily building fluency in the emerging domains that will matter most next.",
   },
   {
     icon: BookOpen,
-    title: "Finite Daily Briefings & PWA",
+    title: "Calm Daily Briefings & Mobile PWA",
     description:
-      "Designed to make you sharper, not addicted. Hit your daily learning goal, read on Android PWA, and keep healthy weekend-grace streaks.",
+      "Finish a focused daily digest instead of scrolling endlessly. Install on Android or desktop with healthy streaks that respect rest days.",
   },
 ];
 
@@ -122,6 +122,12 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
             >
               Global Sources
             </a>
+            <Link
+              href="/changelog"
+              className="hidden md:inline-block text-xs font-medium text-slate-400 hover:text-white px-3 py-2 transition-colors"
+            >
+              Changelog
+            </Link>
             {isLoggedIn ? (
               <Link
                 href="/feed"
@@ -160,7 +166,7 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
           </h1>
 
           <p className="text-sm md:text-base text-slate-400 max-w-xl leading-relaxed mx-auto lg:mx-0">
-            CoreFeed brings together 70+ global engineering blogs and scientific journals across 20 independent domains — from VLSI, RecSys, HPC, and LLMs to Energy, Petrochemicals, Dairy &amp; Food Tech, Biotech, Neuroscience, and Mathematics — with active learning algorithms that help you think, not doomscroll.
+            CoreFeed brings together 70+ global engineering blogs and scientific journals across 20 independent domains — from VLSI, RecSys, HPC, and LLMs to Energy, Petrochemicals, Dairy &amp; Food Tech, Biotech, Neuroscience, and Mathematics — designed for focused learning without doomscrolling.
           </p>
 
           <div className="flex flex-wrap gap-3 justify-center lg:justify-start mt-1">
@@ -237,19 +243,19 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
               <div className="bg-[#0B0E14] border border-[#1E2430] p-4 rounded-xl flex flex-col gap-2">
                 <div className="flex items-center justify-between text-[11px] text-slate-400">
                   <span className="inline-flex items-center gap-1 font-semibold text-sky-300">
-                    <Brain className="w-3 h-3" /> Active Synthesis Thread
+                    <Brain className="w-3 h-3" /> Community Takeaway
                   </span>
-                  <span className="text-indigo-300 font-semibold">+25 Mastery XP</span>
+                  <span className="text-indigo-300 font-semibold">Domain Mastery</span>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   &ldquo;Key takeaway: KV-cache quantization cut our agent serving memory by 48% without hurting tool-calling accuracy...&rdquo;
                 </p>
               </div>
 
-              {/* Global source preview */}
+              {/* Next reading preview */}
               <div className="bg-[#0B0E14]/80 border border-[#1E2430]/80 p-3.5 rounded-xl flex items-center justify-between text-[11px] text-slate-400">
-                <span>Next in Attention Flow:</span>
-                <span className="text-indigo-300 font-medium">vLLM Serving &amp; Grid Power →</span>
+                <span>Continue Reading:</span>
+                <span className="text-indigo-300 font-medium">Serving &amp; Grid Power →</span>
               </div>
             </div>
           </div>
@@ -325,17 +331,17 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
         </div>
       </section>
 
-      {/* Active Learning & Anti-Doomscroll Philosophy */}
+      {/* Product Philosophy */}
       <section id="philosophy" className="max-w-7xl mx-auto px-6 py-16 md:py-24 space-y-10">
         <div className="max-w-2xl">
           <span className="text-xs font-semibold text-indigo-400 uppercase tracking-wider">
-            Helpful Algorithms, Zero Addiction
+            Built for Focus, Not Doomscrolling
           </span>
           <h2 className="text-2xl md:text-3xl font-bold text-white mt-1.5">
-            Designed to make you genuinely smarter
+            Designed to make you genuinely sharper
           </h2>
           <p className="text-sm text-slate-400 mt-2">
-            Social feeds optimize for outrage and time wasted. CoreFeed optimizes for depth, continuation flow, and active synthesis across your career goals.
+            Most feeds compete for your screen time. CoreFeed is built for clarity, depth, and steady growth across the fields shaping your career.
           </p>
         </div>
 
@@ -396,8 +402,18 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#1E2430] py-8 px-6 text-center text-xs text-slate-500 mt-auto">
-        <p>© 2026 CoreFeed. Global cross-disciplinary learning platform for engineers &amp; builders.</p>
+      <footer className="border-t border-[#1E2430] py-8 px-6 text-xs text-slate-500 mt-auto">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p>© 2026 CoreFeed. Global cross-disciplinary learning platform for engineers &amp; builders.</p>
+          <div className="flex items-center gap-5">
+            <Link href="/changelog" className="hover:text-slate-300 transition-colors">
+              Release Notes
+            </Link>
+            <Link href="/login" className="hover:text-slate-300 transition-colors">
+              Sign In
+            </Link>
+          </div>
+        </div>
       </footer>
     </div>
   );

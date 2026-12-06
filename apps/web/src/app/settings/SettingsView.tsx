@@ -200,6 +200,15 @@ export default function SettingsView() {
         >
           ✉️ Communications
         </button>
+
+        <div className="pt-3 mt-2 border-t border-[#21262d]">
+          <a
+            href="/changelog"
+            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-400 hover:text-white hover:bg-[#161b22] transition-all"
+          >
+            📋 Release Notes
+          </a>
+        </div>
       </aside>
 
       {/* Settings Form Container */}

@@ -548,11 +548,11 @@ export default function ReaderDrawer({
             </div>
           </section>
 
-          {/* Attention-Powered Contextual Continuations & Cross-Domain Bridges */}
+          {/* Recommended Follow-Ups & Adjacent Fields */}
           <section className="space-y-4 pt-2 border-t border-[#1E2430]">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
               <GitBranch className="w-3.5 h-3.5 text-indigo-400" />
-              Contextual Attention · Continue Learning
+              Continue Reading
             </div>
 
             {relatedLoading ? (
@@ -561,14 +561,14 @@ export default function ReaderDrawer({
               </div>
             ) : continuations.length === 0 && bridges.length === 0 ? (
               <p className="text-xs text-slate-500">
-                Sync more feeds to discover contextual continuation chains for this topic.
+                Sync more feeds to discover recommended follow-up reads for this article.
               </p>
             ) : (
               <div className="space-y-4">
                 {continuations.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-[11px] font-semibold text-indigo-300">
-                      Deepen This Topic (Highest Semantic Attention)
+                      Related Follow-Ups
                     </p>
                     <div className="grid grid-cols-1 gap-2">
                       {continuations.map((rel) => (
@@ -596,7 +596,7 @@ export default function ReaderDrawer({
                 {bridges.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-[11px] font-semibold text-emerald-300">
-                      Cross-Domain Skill Bridges (Adjacent Disciplines)
+                      Explore Adjacent Fields
                     </p>
                     <div className="grid grid-cols-1 gap-2">
                       {bridges.map((rel) => (

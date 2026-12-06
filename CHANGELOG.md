@@ -1,0 +1,57 @@
+# Changelog
+
+All notable user-facing changes to **CoreFeed** are documented in this file.
+This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a Changelog](https://keepachangelog.com/).
+
+> Note: Internal architecture notes, proprietary ranking specifications, and engineering postmortems are maintained privately in `docs/internal/` and are not published to end users.
+
+---
+
+## [1.0.0] - 2026-12-06
+
+### Added
+- **20 Independent Domains & 50+ Sub-Topics**: Full coverage across Computing, Silicon & VLSI, AI & LLMs, RecSys, HPC, Energy & Grid, Chemical & Petrochemical Engineering, Robotics, Aerospace, Materials, Civil, Biotechnology, Biochemistry, Computational Biology, Food & Dairy Tech, Quantum, Neuroscience, Psychology, and Mathematics.
+- **70+ Global Publications & Custom Feed Submission**: Added verified engineering blogs and scientific journals from India, China & East Asia, Europe, the US, and global research institutions, plus the ability to add any RSS/Atom blog directly in the Global Channels Directory.
+- **Two-Intent Onboarding (Core Industry + Learning Goals)**: Choose what you work in today alongside the new skills and fields you want to grow into next, plus a customizable Daily Reading Goal.
+- **Daily Briefing & Deep Dives Modes**: Focused daily digest with a clean "caught up" completion state, alongside a dedicated Deep Dives filter for substantive long-form reading.
+- **Insight Threads & Discussions**: Share structured analyses, practical applications, questions, and debates directly on articles, reply to other builders, and track per-domain Mastery progress with healthy weekend-grace streaks.
+- **Connected Reading Inside the Reader**: Discover related follow-ups and adjacent-field reads right inside the slide-over reader drawer.
+- **Public Release Notes**: Added `/changelog` for tracking product updates.
+
+### Improved
+- Streamlined public landing page around clear user outcomes with an interactive 4-pillar / 20-domain explorer.
+- Restricted local development sign-in shortcuts so hosted deployments show only OAuth sign-in options.
+
+---
+
+## [0.9.0] - 2026-12-06
+
+### Added
+- **Installable Mobile PWA**: Added Web App Manifest, adaptive Android & Apple touch icons, offline fallback page, and mobile viewport support for installing CoreFeed on Android and desktop.
+- **On-Demand Feed Sync & Automated Scheduling**: Added a one-click Sync button in the top bar and automated background refreshes so articles stay current.
+- **In-App Slide-Over Reader Drawer**: Read cleaned articles, bookmark into custom folders, and view discussions without leaving your feed.
+
+### Improved
+- Redesigned the feed into a focused 2-column app shell with a sticky top search bar (`⌘K`), slim left navigation sidebar, default Grid card layout with thumbnails, and List view toggle.
+- Updated login and onboarding redirects so signing in takes returning users straight to their feed and new users directly to topic setup.
+
+### Fixed
+- Replaced broken feed URLs and removed placeholder sample posts so feeds display fresh, live publications.
+- Fixed leaderboard total XP calculation and optimistic state syncing on the Reading History view.
+
+---
+
+## [0.5.0] - 2026-08-23
+
+### Added
+- Account Settings page (`/settings`) with profile editing, theme and layout density preferences, communication toggles, and real-time topic search-to-add.
+- Unified feed search, custom bookmark folder labels, likes, reposts, and article comments.
+- Company channel directory modal, channel following, and suggested channels.
+- Interactive 3D product landing page at `/`.
+
+---
+
+## [0.1.0] - 2026-08-21
+
+### Added
+- Initial CoreFeed release with OAuth authentication, topic onboarding, ranked engineering feed, reading history, XP levels, and daily reading streaks.

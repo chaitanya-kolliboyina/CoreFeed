@@ -508,8 +508,8 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
     ? `Finite daily digest (${todayReads}/${dailyGoal} daily goal) · Stay sharp without doomscrolling`
     : activeTab === "for-you"
     ? latestPostAt
-      ? `Prioritizing your Learning Goals + Attention flow · Latest post ${formatRelativeTime(latestPostAt)}`
-      : "Prioritizing your Learning Goals, Core Industry, and Attention flow"
+      ? `Tailored to your industry & learning goals · Latest post ${formatRelativeTime(latestPostAt)}`
+      : "Tailored to your industry and the skills you're learning next"
     : activeTab === "deep-dives"
     ? "Substantive long-form engineering & scientific pieces (5m+ reads)"
     : activeTab === "discussions"
@@ -886,6 +886,15 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                 >
                   <Settings className="w-3.5 h-3.5 text-slate-400" />
                   Account Settings
+                </Link>
+
+                <Link
+                  href="/changelog"
+                  onClick={() => setShowProfileMenu(false)}
+                  className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-slate-200 hover:bg-white/5"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-slate-400" />
+                  Release Notes
                 </Link>
 
                 <button
