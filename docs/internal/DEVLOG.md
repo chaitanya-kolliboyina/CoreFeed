@@ -6,6 +6,14 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-07 — v1.1.1 (Service Worker Hydration Fix + Production Email/Password & OAuth Auth)
+* **Hydration Error Postmortem (`Expected server HTML to contain a matching <div> in <header>`)**:
+  * *Root Cause*: `apps/web/public/sw.js` (`v1`) previously cached `/_next/static/*` with stale-while-revalidate. In `next dev`, chunk URLs are unhashed (`/_next/static/chunks/app/feed/page.js`), so the browser hydrated freshly rendered SSR HTML against a stale cached JS bundle.
+  * *Fix*: Bumped SW to `corefeed-pwa-v2`, removed `/_next/` interception completely (only `/icons/*` and `/offline` are cached in SW), and updated `PwaRegistrar.tsx` to auto-unregister service workers and purge SW caches on `localhost`/`127.0.0.1`.
+* **Authentication & Sign-In Fixes**:
+  * Added production-grade **Email & Password** sign-up/sign-in (`User.passwordHash`, salted Node `crypto.scryptSync` + `timingSafeEqual` in `apps/web/src/lib/password.ts`, `POST /api/auth/register`, and `email-password` CredentialsProvider in `apps/web/src/lib/auth.ts`).
+  * Enabled `allowDangerousEmailAccountLinking: true` on GitHub & Google OAuth providers, added `Account.refresh_token_expires_in` for GitHub OAuth compatibility, added an explicit `jwt` callback, set `pages.error: "/login"`, and added clear human-readable `?error=` alert banners in `LoginForm.tsx`.
+
 ### 2026-12-07 — v1.1.0 (Search & Sync Fixes, Highlights Notebook, Custom Feeds & Chrome New-Tab Extension)
 * **Search Bug Postmortem & Fix**:
   * *Root Cause*: `/api/feed` previously matched the raw query string as a single `contains` substring (breaking any 2+ word query like `"ai inference"` unless consecutive), omitted `author` and `tag.slug`, ranked search results by personal interest weights instead of query relevance, and ignored `search` on `Discussions` and `Leaderboard`.

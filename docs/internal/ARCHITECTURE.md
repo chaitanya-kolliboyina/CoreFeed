@@ -54,7 +54,8 @@ CoreFeed/
 
 | Endpoint | Method | Purpose |
 | :--- | :---: | :--- |
-| `/api/auth/[...nextauth]` | GET/POST | NextAuth JWT sessions (GitHub, Google; Dev Sandbox disabled in prod) |
+| `/api/auth/[...nextauth]` | GET/POST | NextAuth JWT sessions (Email & Password, GitHub, Google; Dev Sandbox disabled in prod) |
+| `/api/auth/register` | POST | Salted `scrypt` email + password account registration (or OAuth password linking) |
 | `/api/tags` | GET | Full 20-domain / 51-subtopic taxonomy |
 | `/api/onboarding` | POST | Save `coreTags`, `learningTags` (`UserTag.intent`), and `dailyGoal` |
 | `/api/feed` | GET | Ranked & filtered feed (`tab`, `domain`, `region`, `sourceId`, `folder`, `search`, `sort`, `seed`, `hideRead`, `cursor`) |

@@ -1,4 +1,4 @@
-const CACHE_NAME = "corefeed-pwa-v1";
+const CACHE_NAME = "corefeed-pwa-v2";
 const PRECACHE_URLS = [
   "/offline",
   "/icons/icon-192.png",
@@ -35,9 +35,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Only handle same-origin requests; never cache API or NextAuth endpoints
+  // Only handle same-origin requests; never cache API, NextAuth, or Next.js JS/CSS chunks
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/")) return;
 
   // Network-first for page navigations with clean offline fallback
   if (request.mode === "navigate") {
@@ -50,11 +50,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Stale-while-revalidate for static bundles and app icons
-  if (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/")
-  ) {
+  // Cache-first with background refresh only for static app icons
+  if (url.pathname.startsWith("/icons/")) {
     event.respondWith(
       caches.match(request).then((cached) => {
         const networkFetch = fetch(request)
