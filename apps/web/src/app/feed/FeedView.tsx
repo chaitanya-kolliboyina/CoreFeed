@@ -4,24 +4,33 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import {
+  BookOpen,
   Bookmark,
+  CheckCircle2,
   Clock,
   Compass,
   Flame,
+  Globe2,
+  GraduationCap,
+  Layers,
   LayoutGrid,
   List,
   LogOut,
   Menu,
+  MessageSquareText,
   Plus,
   RefreshCw,
   Search,
   Settings,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   Terminal,
+  ThumbsUp,
   Trophy,
   X,
 } from "lucide-react";
+import { DOMAINS, PILLARS } from "@repo/db/taxonomy";
 import ArticleCard from "@/components/feed/ArticleCard";
 import ReaderDrawer from "@/components/feed/ReaderDrawer";
 import ChannelDirectoryModal from "@/components/feed/ChannelDirectoryModal";
@@ -29,13 +38,17 @@ import {
   BookmarkFolder,
   CompanySource,
   FeedTab,
+  InsightThreadItem,
   LayoutMode,
   LeaderboardUser,
+  MasterySummary,
   PostItem,
   SuggestedSource,
   UserStats,
   formatRelativeTime,
 } from "@/components/feed/types";
+
+const REGIONS = ["All", "India", "China & Asia", "Europe", "US", "Global"];
 
 export default function FeedView({ initialUser }: { initialUser: UserStats }) {
   const [user, setUser] = useState<UserStats>(initialUser);
@@ -44,6 +57,8 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [latestPostAt, setLatestPostAt] = useState<string | null>(null);
+  const [todayReads, setTodayReads] = useState(0);
+  const [dailyGoal, setDailyGoal] = useState(initialUser.dailyGoal || 3);
 
   // Navigation & layout
   const [activeTab, setActiveTab] = useState<FeedTab>("for-you");
@@ -56,6 +71,8 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
   const [selectedSource, setSelectedSource] = useState<CompanySource | null>(null);
+  const [selectedDomain, setSelectedDomain] = useState<string>("");
+  const [selectedRegion, setSelectedRegion] = useState<string>("All");
   const [selectedFolder, setSelectedFolder] = useState<string>("");
   const [bookmarkFolders, setBookmarkFolders] = useState<BookmarkFolder[]>([]);
 
@@ -68,6 +85,14 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
   // Sub-views
   const [leaderboard, setLeaderboard] = useState<LeaderboardUser[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [discussions, setDiscussions] = useState<InsightThreadItem[]>([]);
+  const [discussionsLoading, setDiscussionsLoading] = useState(false);
+  const [discussionKind, setDiscussionKind] = useState<string>("");
+  const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState("");
+
+  // Mastery summary (Cross-Domain Career Resilience Map)
+  const [mastery, setMastery] = useState<MasterySummary | null>(null);
 
   // Reader drawer
   const [activePost, setActivePost] = useState<PostItem | null>(null);
@@ -81,7 +106,6 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
 
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // Cmd/Ctrl + K focuses search bar
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -93,18 +117,28 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const fetchMastery = useCallback(async () => {
+    try {
+      const res = await fetch("/api/user/mastery");
+      if (res.ok) {
+        const data: MasterySummary = await res.json();
+        setMastery(data);
+        setTodayReads(data.todayReads);
+        setDailyGoal(data.dailyGoal);
+      }
+    } catch (err) {
+      console.error("Failed to fetch mastery:", err);
+    }
+  }, []);
+
   const fetchCompanyData = useCallback(async () => {
     try {
       const [sourcesRes, suggestionsRes] = await Promise.all([
         fetch("/api/sources"),
         fetch("/api/sources/suggestions"),
       ]);
-      if (sourcesRes.ok) {
-        setAllSources(await sourcesRes.json());
-      }
-      if (suggestionsRes.ok) {
-        setSuggestions(await suggestionsRes.json());
-      }
+      if (sourcesRes.ok) setAllSources(await sourcesRes.json());
+      if (suggestionsRes.ok) setSuggestions(await suggestionsRes.json());
     } catch (err) {
       console.error("Failed to fetch sources:", err);
     }
@@ -117,19 +151,31 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
       append: boolean;
       search: string;
       sourceId: string;
+      domain: string;
+      region: string;
       folder: string;
+      kindFilter: string;
     }) => {
       if (opts.tab === "leaderboard") {
         setLeaderboardLoading(true);
         try {
           const res = await fetch("/api/leaderboard");
-          if (res.ok) {
-            setLeaderboard(await res.json());
-          }
-        } catch (err) {
-          console.error("Failed to fetch leaderboard:", err);
+          if (res.ok) setLeaderboard(await res.json());
         } finally {
           setLeaderboardLoading(false);
+          setLoading(false);
+        }
+        return;
+      }
+
+      if (opts.tab === "discussions") {
+        setDiscussionsLoading(true);
+        try {
+          const qs = opts.kindFilter ? `?kind=${encodeURIComponent(opts.kindFilter)}` : "";
+          const res = await fetch(`/api/threads${qs}`);
+          if (res.ok) setDiscussions(await res.json());
+        } finally {
+          setDiscussionsLoading(false);
           setLoading(false);
         }
         return;
@@ -152,19 +198,14 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
             setPosts(filtered);
             setCursor(null);
           }
-        } catch (err) {
-          console.error("Failed to fetch history:", err);
         } finally {
           setLoading(false);
         }
         return;
       }
 
-      if (opts.append) {
-        setLoadingMore(true);
-      } else {
-        setLoading(true);
-      }
+      if (opts.append) setLoadingMore(true);
+      else setLoading(true);
 
       try {
         const params = new URLSearchParams({
@@ -174,19 +215,20 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
         });
         if (opts.search) params.set("search", opts.search);
         if (opts.sourceId) params.set("sourceId", opts.sourceId);
+        if (opts.domain) params.set("domain", opts.domain);
+        if (opts.region && opts.region !== "All") params.set("region", opts.region);
         if (opts.tab === "bookmarks" && opts.folder) params.set("folder", opts.folder);
 
         const res = await fetch(`/api/feed?${params.toString()}`);
         if (res.ok) {
           const data = await res.json();
-          if (opts.append) {
-            setPosts((prev) => [...prev, ...data.posts]);
-          } else {
-            setPosts(data.posts);
-          }
+          if (opts.append) setPosts((prev) => [...prev, ...data.posts]);
+          else setPosts(data.posts);
           setCursor(data.nextCursor);
           if (data.bookmarkFolders) setBookmarkFolders(data.bookmarkFolders);
           if (data.latestPostAt) setLatestPostAt(data.latestPostAt);
+          if (typeof data.todayReads === "number") setTodayReads(data.todayReads);
+          if (typeof data.dailyGoal === "number") setDailyGoal(data.dailyGoal);
         }
       } catch (err) {
         console.error("Failed to fetch feed:", err);
@@ -200,7 +242,8 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
 
   useEffect(() => {
     fetchCompanyData();
-  }, [fetchCompanyData]);
+    fetchMastery();
+  }, [fetchCompanyData, fetchMastery]);
 
   useEffect(() => {
     fetchFeed({
@@ -209,50 +252,66 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
       append: false,
       search: activeSearch,
       sourceId: selectedSource?.id || "",
+      domain: selectedDomain,
+      region: selectedRegion,
       folder: selectedFolder,
+      kindFilter: discussionKind,
     });
-  }, [activeTab, activeSearch, selectedSource, selectedFolder, fetchFeed]);
+  }, [
+    activeTab,
+    activeSearch,
+    selectedSource,
+    selectedDomain,
+    selectedRegion,
+    selectedFolder,
+    discussionKind,
+    fetchFeed,
+  ]);
 
-  // Debounce search typing smoothly
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setActiveSearch(searchInput.trim());
-    }, 300);
+    const timer = setTimeout(() => setActiveSearch(searchInput.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  const showToast = (msg: string) => {
+    setSyncNotice(msg);
+    setTimeout(() => setSyncNotice(null), 4000);
+  };
 
   const handleSyncFeeds = async () => {
     if (syncing) return;
     setSyncing(true);
-    setSyncNotice(null);
-
     try {
       const res = await fetch("/api/ingest", { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         if (data.cached) {
-          setSyncNotice("Already synced recently");
+          showToast("Already synced recently");
         } else if (data.postsCreated > 0) {
-          setSyncNotice(`Pulled ${data.postsCreated} new article${data.postsCreated === 1 ? "" : "s"}`);
+          showToast(
+            `Pulled ${data.postsCreated} fresh article${data.postsCreated === 1 ? "" : "s"}`
+          );
           fetchFeed({
             tab: activeTab,
             cursorVal: 0,
             append: false,
             search: activeSearch,
             sourceId: selectedSource?.id || "",
+            domain: selectedDomain,
+            region: selectedRegion,
             folder: selectedFolder,
+            kindFilter: discussionKind,
           });
         } else {
-          setSyncNotice("Feed is up to date");
+          showToast("Feed is up to date");
         }
       } else {
-        setSyncNotice("Sync failed — try again");
+        showToast("Sync failed — try again");
       }
     } catch {
-      setSyncNotice("Sync error");
+      showToast("Sync error");
     } finally {
       setSyncing(false);
-      setTimeout(() => setSyncNotice(null), 4000);
     }
   };
 
@@ -271,6 +330,8 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
         const data = await res.json();
         if (data.success && data.user) {
           setUser((prev) => ({ ...prev, ...data.user }));
+          setTodayReads((n) => n + 1);
+          fetchMastery();
         }
       }
     } catch (err) {
@@ -289,11 +350,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
       const next = !p.isLiked;
       return { ...p, isLiked: next, likesCount: Math.max(0, p.likesCount + (next ? 1 : -1)) };
     });
-    try {
-      await fetch(`/api/posts/${postId}/like`, { method: "POST" });
-    } catch (err) {
-      console.error("Failed to toggle like:", err);
-    }
+    await fetch(`/api/posts/${postId}/like`, { method: "POST" }).catch(() => {});
   };
 
   const handleRepost = async (postId: string) => {
@@ -305,11 +362,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
         repostsCount: Math.max(0, p.repostsCount + (next ? 1 : -1)),
       };
     });
-    try {
-      await fetch(`/api/posts/${postId}/repost`, { method: "POST" });
-    } catch (err) {
-      console.error("Failed to toggle repost:", err);
-    }
+    await fetch(`/api/posts/${postId}/repost`, { method: "POST" }).catch(() => {});
   };
 
   const handleSave = async (postId: string, label: string = "Reading List") => {
@@ -326,24 +379,59 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
           isSaved: data.saved,
           bookmarkLabel: data.saved ? data.label || label : null,
         }));
-        if (activeTab === "bookmarks") {
-          fetchFeed({
-            tab: "bookmarks",
-            cursorVal: 0,
-            append: false,
-            search: activeSearch,
-            sourceId: "",
-            folder: selectedFolder,
-          });
-        }
       }
     } catch (err) {
       console.error("Failed to save post:", err);
     }
   };
 
-  const handleCommentAdded = (postId: string) => {
-    updatePostState(postId, (p) => ({ ...p, commentsCount: p.commentsCount + 1 }));
+  const handleThreadCreated = (
+    postId: string,
+    updatedUser?: Partial<UserStats>,
+    xpGained?: number
+  ) => {
+    updatePostState(postId, (p) => ({ ...p, threadsCount: (p.threadsCount || 0) + 1 }));
+    if (updatedUser) setUser((prev) => ({ ...prev, ...updatedUser }));
+    if (xpGained) showToast(`+${xpGained} Mastery XP earned`);
+    fetchMastery();
+  };
+
+  const handleDiscussionReply = async (e: React.FormEvent, threadId: string) => {
+    e.preventDefault();
+    if (replyDraft.trim().length < 15) return;
+    const res = await fetch(`/api/threads/${threadId}/replies`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: replyDraft.trim() }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setDiscussions((prev) =>
+        prev.map((t) =>
+          t.id === threadId ? { ...t, replies: [...t.replies, data.reply] } : t
+        )
+      );
+      if (data.user) setUser((prev) => ({ ...prev, ...data.user }));
+      showToast(`+${data.xpAwarded} Mastery XP earned`);
+      setReplyDraft("");
+      setReplyOpenId(null);
+      fetchMastery();
+    }
+  };
+
+  const handleDiscussionUpvote = async (threadId: string) => {
+    setDiscussions((prev) =>
+      prev.map((t) => {
+        if (t.id !== threadId) return t;
+        const next = !t.isUpvoted;
+        return {
+          ...t,
+          isUpvoted: next,
+          upvotesCount: Math.max(0, t.upvotesCount + (next ? 1 : -1)),
+        };
+      })
+    );
+    await fetch(`/api/threads/${threadId}/upvote`, { method: "POST" }).catch(() => {});
   };
 
   const handleToggleFollow = async (sourceId: string) => {
@@ -354,25 +442,21 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
     );
     setSuggestions((prev) => prev.filter((s) => s.id !== sourceId));
 
-    try {
-      const res = await fetch(`/api/sources/${sourceId}/follow`, { method: "POST" });
-      if (res.ok) {
-        const suggestionsRes = await fetch("/api/sources/suggestions");
-        if (suggestionsRes.ok) setSuggestions(await suggestionsRes.json());
-        if (activeTab === "for-you") {
-          fetchFeed({
-            tab: "for-you",
-            cursorVal: 0,
-            append: false,
-            search: activeSearch,
-            sourceId: selectedSource?.id || "",
-            folder: "",
-          });
-        }
-      }
-    } catch (err) {
-      console.error("Failed to follow source:", err);
+    const res = await fetch(`/api/sources/${sourceId}/follow`, { method: "POST" });
+    if (res.ok) {
+      const suggestionsRes = await fetch("/api/sources/suggestions");
+      if (suggestionsRes.ok) setSuggestions(await suggestionsRes.json());
     }
+  };
+
+  const handleSourceSubmitted = (newSource: CompanySource) => {
+    setAllSources((prev) => {
+      const exists = prev.some((s) => s.id === newSource.id);
+      return exists
+        ? prev.map((s) => (s.id === newSource.id ? newSource : s))
+        : [newSource, ...prev];
+    });
+    showToast(`Added ${newSource.name} to your channels`);
   };
 
   const selectTab = (tab: FeedTab) => {
@@ -385,9 +469,13 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
   const followedCompanies = allSources.filter((s) => s.isFollowed);
   const nextLevelXp = user.level * 100;
   const xpPercent = Math.min(100, Math.round((user.xp / nextLevelXp) * 100));
+  const goalComplete = todayReads >= dailyGoal;
 
   const navItems: { id: FeedTab; label: string; icon: typeof Sparkles }[] = [
+    { id: "briefing", label: "Daily Briefing", icon: Sun },
     { id: "for-you", label: "For You", icon: Sparkles },
+    { id: "deep-dives", label: "Deep Dives", icon: BookOpen },
+    { id: "discussions", label: "Discussions", icon: MessageSquareText },
     { id: "popular", label: "Popular", icon: Flame },
     { id: "bookmarks", label: "Bookmarks", icon: Bookmark },
     { id: "history", label: "History", icon: Clock },
@@ -396,8 +484,16 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
 
   const pageHeading = selectedSource
     ? selectedSource.name
+    : selectedDomain
+    ? selectedDomain
+    : activeTab === "briefing"
+    ? "Daily Briefing"
     : activeTab === "for-you"
     ? "For You"
+    : activeTab === "deep-dives"
+    ? "Deep Dives"
+    : activeTab === "discussions"
+    ? "Insight Threads"
     : activeTab === "popular"
     ? "Popular"
     : activeTab === "bookmarks"
@@ -407,26 +503,34 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
     : "Leaderboard";
 
   const pageSubtitle = selectedSource
-    ? "Latest engineering posts from this channel"
+    ? `${selectedSource.region || "Global"} channel · Newest articles first`
+    : activeTab === "briefing"
+    ? `Finite daily digest (${todayReads}/${dailyGoal} daily goal) · Stay sharp without doomscrolling`
     : activeTab === "for-you"
     ? latestPostAt
-      ? `Fresh engineering & deep-tech picks · Latest post ${formatRelativeTime(latestPostAt)}`
-      : "Ranked by freshness, topics, and followed channels"
+      ? `Prioritizing your Learning Goals + Attention flow · Latest post ${formatRelativeTime(latestPostAt)}`
+      : "Prioritizing your Learning Goals, Core Industry, and Attention flow"
+    : activeTab === "deep-dives"
+    ? "Substantive long-form engineering & scientific pieces (5m+ reads)"
+    : activeTab === "discussions"
+    ? "Think, analyze, ask questions, and earn Mastery XP by teaching others"
     : activeTab === "popular"
-    ? "Most upvoted and discussed posts across CoreFeed"
+    ? "Most synthesized and discussed articles across CoreFeed"
     : activeTab === "bookmarks"
-    ? "Saved articles organized in your custom folders"
+    ? "Saved articles organized in custom folders"
     : activeTab === "history"
-    ? "Articles you've opened and earned XP from"
-    : "Top readers ranked by level and total XP";
+    ? "Articles you've opened and analyzed"
+    : "Top builders ranked by active learning XP";
+
+  const showArticleFilters =
+    activeTab !== "leaderboard" && activeTab !== "discussions" && activeTab !== "history";
 
   const sidebarContent = (
     <div className="flex flex-col h-full justify-between py-4 px-3">
       <div className="space-y-6 overflow-y-auto pr-1">
-        {/* Primary Navigation */}
         <nav className="space-y-0.5">
           <p className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            Discover
+            Learn &amp; Discover
           </p>
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -461,7 +565,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                 setShowDirectory(true);
                 setMobileNavOpen(false);
               }}
-              aria-label="Explore channels"
+              aria-label="Explore global channels"
               className="text-slate-400 hover:text-indigo-400 p-0.5 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -478,7 +582,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
               className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-slate-400 hover:text-indigo-300 hover:bg-white/[0.04] border border-dashed border-[#252C3B] transition-colors"
             >
               <Compass className="w-3.5 h-3.5" />
-              Follow channels
+              Browse 70+ channels
             </button>
           ) : (
             <div className="space-y-0.5">
@@ -518,21 +622,27 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                 className="w-full flex items-center gap-2 px-2.5 py-1.5 mt-1 rounded-xl text-xs text-slate-500 hover:text-indigo-300 hover:bg-white/[0.04] transition-colors"
               >
                 <Compass className="w-3.5 h-3.5" />
-                Explore all channels
+                Explore &amp; add RSS
               </button>
             </div>
           )}
         </div>
       </div>
 
-      {/* Bottom Settings Link */}
       <div className="pt-3 mt-3 border-t border-[#1E2430] space-y-0.5">
+        <Link
+          href="/onboarding"
+          className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium text-emerald-300/90 hover:text-emerald-200 hover:bg-emerald-500/10 transition-colors"
+        >
+          <GraduationCap className="w-4 h-4" />
+          Learning Goals
+        </Link>
         <Link
           href="/settings"
           className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] transition-colors"
         >
           <Settings className="w-4 h-4" />
-          Settings &amp; Topics
+          Settings
         </Link>
       </div>
     </div>
@@ -542,7 +652,6 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
     <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col">
       {/* Sticky Top Header Bar */}
       <header className="sticky top-0 z-40 h-14 bg-[#0B0E14]/90 backdrop-blur-md border-b border-[#1E2430] px-4 flex items-center justify-between gap-3">
-        {/* Left: Menu + Brand */}
         <div className="flex items-center gap-2.5 flex-shrink-0">
           <button
             type="button"
@@ -555,7 +664,11 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
 
           <button
             type="button"
-            onClick={() => selectTab("for-you")}
+            onClick={() => {
+              selectTab("for-you");
+              setSelectedDomain("");
+              setSelectedRegion("All");
+            }}
             className="flex items-center gap-2 text-left group"
           >
             <div className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center group-hover:bg-indigo-500/25 transition-colors">
@@ -567,7 +680,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
           </button>
         </div>
 
-        {/* Center: Unified Global Search */}
+        {/* Center Search */}
         <div className="flex-1 max-w-xl">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -576,7 +689,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search articles, channels, or topics..."
+              placeholder="Search articles, VLSI, RecSys, Energy, Dairy, Neuro..."
               className="w-full bg-[#12161F] border border-[#1E2430] rounded-xl pl-9 pr-14 py-1.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
             />
             {searchInput ? (
@@ -596,27 +709,27 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
           </div>
         </div>
 
-        {/* Right: Sync + XP Pill + Avatar Menu */}
+        {/* Right: Sync + Mastery Popover + Avatar */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          {/* Live Feed Sync Button */}
           <button
             type="button"
             onClick={handleSyncFeeds}
             disabled={syncing}
-            title="Fetch latest articles from RSS feeds"
+            title="Fetch latest articles from global RSS feeds"
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#12161F] border border-[#1E2430] hover:border-slate-600 text-xs font-medium text-slate-300 hover:text-white transition-colors disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin text-indigo-400" : ""}`} />
             <span className="hidden md:inline">{syncing ? "Syncing..." : "Sync"}</span>
           </button>
 
-          {/* Compact XP & Streak Pill */}
+          {/* Mastery & Daily Goal Pill */}
           <div className="relative">
             <button
               type="button"
               onClick={() => {
                 setShowStatsPopover((prev) => !prev);
                 setShowProfileMenu(false);
+                fetchMastery();
               }}
               className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#12161F] border border-[#1E2430] hover:border-slate-600 text-xs font-semibold transition-colors"
             >
@@ -625,52 +738,106 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                 {user.currentStreak}
               </span>
               <span className="text-slate-600">|</span>
-              <span className="text-indigo-300">Lv.{user.level}</span>
+              <span className={goalComplete ? "text-emerald-400" : "text-indigo-300"}>
+                {todayReads}/{dailyGoal}
+              </span>
+              <span className="hidden sm:inline text-slate-600">|</span>
+              <span className="hidden sm:inline text-indigo-300">Lv.{user.level}</span>
             </button>
 
             {showStatsPopover && (
-              <div className="absolute right-0 mt-2 w-64 bg-[#181D29] border border-[#252C3B] rounded-xl p-4 shadow-2xl z-50 space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-white">Level {user.level}</span>
-                  <span className="text-slate-400">
-                    {user.xp} / {nextLevelXp} XP
+              <div className="absolute right-0 mt-2 w-80 bg-[#181D29] border border-[#252C3B] rounded-2xl p-4 shadow-2xl z-50 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-bold text-white">Career Resilience Mastery</p>
+                    <p className="text-[11px] text-slate-400">
+                      Level {user.level} · {user.xp}/{nextLevelXp} XP
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
+                    Weekend Grace On
                   </span>
                 </div>
+
                 <div className="w-full h-1.5 rounded-full bg-[#0B0E14] overflow-hidden">
                   <div
                     className="h-full bg-indigo-500 rounded-full transition-all"
                     style={{ width: `${xpPercent}%` }}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-1 text-center">
-                  <div className="bg-[#0B0E14] border border-[#1E2430] rounded-lg p-2">
-                    <p className="text-[10px] text-slate-400">Current Streak</p>
-                    <p className="text-sm font-bold text-amber-400 mt-0.5">
-                      {user.currentStreak}d
+
+                {/* Daily Goal & Active Synthesis Stats */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="bg-[#0B0E14] border border-[#1E2430] rounded-xl p-2">
+                    <p className="text-[10px] text-slate-400">Today</p>
+                    <p className="text-sm font-bold text-emerald-400 mt-0.5">
+                      {todayReads}/{dailyGoal}
                     </p>
                   </div>
-                  <div className="bg-[#0B0E14] border border-[#1E2430] rounded-lg p-2">
-                    <p className="text-[10px] text-slate-400">Longest</p>
+                  <div className="bg-[#0B0E14] border border-[#1E2430] rounded-xl p-2">
+                    <p className="text-[10px] text-slate-400">Threads</p>
                     <p className="text-sm font-bold text-indigo-300 mt-0.5">
-                      {user.longestStreak}d
+                      {mastery?.totalThreads ?? 0}
+                    </p>
+                  </div>
+                  <div className="bg-[#0B0E14] border border-[#1E2430] rounded-xl p-2">
+                    <p className="text-[10px] text-slate-400">Domains</p>
+                    <p className="text-sm font-bold text-sky-300 mt-0.5">
+                      {mastery?.domainsExplored ?? 0}/20
                     </p>
                   </div>
                 </div>
+
+                {/* Per-Domain Mastery Tracks */}
+                <div className="space-y-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    Top Domain Mastery Tracks
+                  </p>
+                  {mastery && mastery.mastery.length > 0 ? (
+                    <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                      {mastery.mastery.slice(0, 5).map((m) => (
+                        <div key={m.domain} className="space-y-1">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-slate-200 truncate max-w-[175px]">
+                              {m.domain}
+                            </span>
+                            <span className="text-indigo-300 font-semibold">
+                              Lv.{m.level} ({m.xp} XP)
+                            </span>
+                          </div>
+                          <div className="w-full h-1 rounded-full bg-[#0B0E14] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                m.intent === "learning" ? "bg-emerald-500" : "bg-indigo-500"
+                              }`}
+                              style={{ width: `${Math.max(10, m.progressPct)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500">
+                      Read articles &amp; post Insight Threads to build per-domain Mastery across all 20 fields.
+                    </p>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {
                     selectTab("leaderboard");
                     setShowStatsPopover(false);
                   }}
-                  className="w-full py-1.5 rounded-lg bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25 text-xs font-semibold transition-colors"
+                  className="w-full py-1.5 rounded-xl bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25 text-xs font-semibold transition-colors"
                 >
-                  View Leaderboard
+                  View Global Leaderboard
                 </button>
               </div>
             )}
           </div>
 
-          {/* Profile Avatar Menu */}
+          {/* Avatar Dropdown */}
           <div className="relative">
             <button
               type="button"
@@ -704,6 +871,15 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                 </div>
 
                 <Link
+                  href="/onboarding"
+                  onClick={() => setShowProfileMenu(false)}
+                  className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-emerald-300 hover:bg-white/5"
+                >
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  Edit Core &amp; Learning Goals
+                </Link>
+
+                <Link
                   href="/settings"
                   onClick={() => setShowProfileMenu(false)}
                   className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-slate-200 hover:bg-white/5"
@@ -721,17 +897,8 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                   className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs text-slate-200 hover:bg-white/5"
                 >
                   <Compass className="w-3.5 h-3.5 text-slate-400" />
-                  Explore Channels
+                  Explore &amp; Add RSS Feeds
                 </button>
-
-                <Link
-                  href="/onboarding"
-                  onClick={() => setShowProfileMenu(false)}
-                  className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-slate-200 hover:bg-white/5"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-                  Edit Topics
-                </Link>
 
                 <div className="border-t border-[#252C3B] mt-1 pt-1">
                   <button
@@ -749,7 +916,6 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
         </div>
       </header>
 
-      {/* Subtle Sync Toast */}
       {syncNotice && (
         <div className="fixed bottom-5 right-5 z-50 bg-[#181D29] border border-indigo-500/30 text-indigo-200 text-xs font-medium px-4 py-2.5 rounded-xl shadow-2xl">
           {syncNotice}
@@ -758,12 +924,10 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
 
       {/* 2-Column Body Shell */}
       <div className="flex flex-1 max-w-[1440px] w-full mx-auto">
-        {/* Desktop Slim Left Sidebar */}
         <aside className="hidden lg:block w-56 flex-shrink-0 border-r border-[#1E2430] sticky top-14 h-[calc(100vh-3.5rem)]">
           {sidebarContent}
         </aside>
 
-        {/* Mobile Slide-Over Sidebar */}
         {mobileNavOpen && (
           <div
             className="fixed inset-0 z-50 lg:hidden bg-black/70 backdrop-blur-sm flex"
@@ -778,22 +942,26 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
           </div>
         )}
 
-        {/* Focused Main Content Area */}
-        <div className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-          {/* Clean View Header */}
+        {/* Main Content Canvas */}
+        <div className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+          {/* Header Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center flex-wrap gap-2">
                 <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight truncate">
                   {pageHeading}
                 </h1>
-                {selectedSource && (
+                {(selectedSource || selectedDomain || selectedRegion !== "All") && (
                   <button
                     type="button"
-                    onClick={() => setSelectedSource(null)}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-300 bg-[#12161F] border border-[#1E2430] hover:border-slate-500 px-2 py-0.5 rounded-full"
+                    onClick={() => {
+                      setSelectedSource(null);
+                      setSelectedDomain("");
+                      setSelectedRegion("All");
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-300 bg-[#12161F] border border-[#1E2430] hover:border-slate-500 px-2.5 py-0.5 rounded-full"
                   >
-                    Clear filter
+                    Reset filters
                     <X className="w-3 h-3" />
                   </button>
                 )}
@@ -801,41 +969,118 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
               <p className="text-xs text-slate-400 mt-1">{pageSubtitle}</p>
             </div>
 
-            {activeTab !== "leaderboard" && (
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <div className="inline-flex bg-[#12161F] border border-[#1E2430] p-1 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => setLayoutMode("grid")}
-                    aria-label="Grid layout"
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
-                      layoutMode === "grid"
-                        ? "bg-indigo-600 text-white"
-                        : "text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    Grid
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLayoutMode("list")}
-                    aria-label="List layout"
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
-                      layoutMode === "list"
-                        ? "bg-indigo-600 text-white"
-                        : "text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    <List className="w-3.5 h-3.5" />
-                    List
-                  </button>
-                </div>
+            {showArticleFilters && (
+              <div className="inline-flex bg-[#12161F] border border-[#1E2430] p-1 rounded-xl self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setLayoutMode("grid")}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                    layoutMode === "grid"
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  Grid
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLayoutMode("list")}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                    layoutMode === "list"
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                  List
+                </button>
               </div>
             )}
           </div>
 
-          {/* Bookmark Folder Pills (inline, zero extra wall) */}
+          {/* Compact 20-Domain & Global Region Filter Bar */}
+          {showArticleFilters && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative inline-flex items-center">
+                <Layers className="w-3.5 h-3.5 text-indigo-400 absolute left-3 pointer-events-none" />
+                <select
+                  value={selectedDomain}
+                  onChange={(e) => setSelectedDomain(e.target.value)}
+                  aria-label="Filter by domain"
+                  className="bg-[#12161F] border border-[#1E2430] hover:border-slate-600 rounded-xl pl-8 pr-7 py-1.5 text-xs font-medium text-slate-200 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="">All 20 Domains</option>
+                  {PILLARS.map((pillar) => (
+                    <optgroup key={pillar} label={pillar}>
+                      {DOMAINS.filter((d) => d.pillar === pillar).map((d) => (
+                        <option key={d.name} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+
+              <div className="relative inline-flex items-center">
+                <Globe2 className="w-3.5 h-3.5 text-sky-400 absolute left-3 pointer-events-none" />
+                <select
+                  value={selectedRegion}
+                  onChange={(e) => setSelectedRegion(e.target.value)}
+                  aria-label="Filter by region"
+                  className="bg-[#12161F] border border-[#1E2430] hover:border-slate-600 rounded-xl pl-8 pr-6 py-1.5 text-xs font-medium text-slate-200 focus:outline-none focus:border-indigo-500"
+                >
+                  {REGIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r === "All" ? "All Regions" : r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <Link
+                href="/onboarding"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 hover:bg-emerald-500/15 text-xs font-medium transition-colors"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                Tune Core / Learning Goals
+              </Link>
+            </div>
+          )}
+
+          {/* Daily Briefing Goal Banner (Anti-Doomscroll Closure) */}
+          {activeTab === "briefing" && (
+            <div
+              className={`rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                goalComplete
+                  ? "bg-emerald-500/10 border-emerald-500/30"
+                  : "bg-[#12161F] border-[#1E2430]"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <CheckCircle2
+                  className={`w-5 h-5 flex-shrink-0 ${
+                    goalComplete ? "text-emerald-400" : "text-indigo-400"
+                  }`}
+                />
+                <div>
+                  <p className="text-xs font-bold text-white">
+                    {goalComplete
+                      ? `Daily Goal Complete (${todayReads}/${dailyGoal}) — You're caught up!`
+                      : `Today's Intentional Briefing: ${todayReads} of ${dailyGoal} articles read`}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {goalComplete
+                      ? "Consider publishing 1 Insight Thread (+25 Mastery XP) or closing the app guilt-free."
+                      : "Curated top 8 unread articles tuned to your Learning Goals. Open any card to read and synthesize."}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Bookmark Folder Pills */}
           {activeTab === "bookmarks" && bookmarkFolders.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -867,7 +1112,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
             </div>
           )}
 
-          {/* Compact Dismissible Recommended Channels Strip (only when < 3 followed) */}
+          {/* Dismissible Recommended Channels Strip */}
           {activeTab === "for-you" &&
             !selectedSource &&
             !dismissSuggestions &&
@@ -905,14 +1150,153 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                     onClick={() => setShowDirectory(true)}
                     className="px-3 py-1.5 rounded-xl text-xs font-medium text-indigo-400 hover:text-indigo-300"
                   >
-                    Browse all →
+                    Browse 70+ global channels →
                   </button>
                 </div>
               </div>
             )}
 
-          {/* Active View Body */}
-          {activeTab === "leaderboard" ? (
+          {/* View Body: Discussions | Leaderboard | Article Feed */}
+          {activeTab === "discussions" ? (
+            <div className="space-y-4 max-w-4xl">
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: "", label: "All Threads" },
+                  { id: "analysis", label: "Analyses" },
+                  { id: "application", label: "Applications" },
+                  { id: "question", label: "Open Questions (+25 XP to answer)" },
+                  { id: "debate", label: "Debates" },
+                ].map((k) => (
+                  <button
+                    key={k.id}
+                    type="button"
+                    onClick={() => setDiscussionKind(k.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                      discussionKind === k.id
+                        ? "bg-indigo-600 border-indigo-500 text-white"
+                        : "bg-[#12161F] border-[#1E2430] text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {k.label}
+                  </button>
+                ))}
+              </div>
+
+              {discussionsLoading ? (
+                <div className="flex justify-center py-16">
+                  <div className="w-7 h-7 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : discussions.length === 0 ? (
+                <div className="bg-[#12161F] border border-[#1E2430] rounded-2xl p-10 text-center space-y-2">
+                  <p className="text-sm font-semibold text-white">No insight threads yet</p>
+                  <p className="text-xs text-slate-400">
+                    Open any article in your feed and answer its critical thinking prompt to start a thread and earn +25 Mastery XP.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {discussions.map((thread) => (
+                    <div
+                      key={thread.id}
+                      className="bg-[#12161F] border border-[#1E2430] rounded-2xl p-5 space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center flex-wrap gap-2 text-xs">
+                            <span className="font-semibold text-white">
+                              {thread.user.name || "Engineer"}
+                            </span>
+                            <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
+                              {thread.kind}
+                            </span>
+                            <span className="text-slate-500">
+                              {formatRelativeTime(thread.createdAt)}
+                            </span>
+                          </div>
+                          <a
+                            href={thread.post.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-indigo-300 hover:underline block"
+                          >
+                            On: {thread.post.title} ({thread.post.sourceName})
+                          </a>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDiscussionUpvote(thread.id)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                            thread.isUpvoted
+                              ? "bg-indigo-500/15 border-indigo-500/30 text-indigo-300"
+                              : "border-[#1E2430] text-slate-400 hover:text-white"
+                          }`}
+                        >
+                          <ThumbsUp className="w-3.5 h-3.5" />
+                          {thread.upvotesCount}
+                        </button>
+                      </div>
+
+                      <p className="text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">
+                        {thread.body}
+                      </p>
+
+                      {thread.replies.length > 0 && (
+                        <div className="pl-3.5 border-l-2 border-[#1E2430] space-y-2 pt-1">
+                          {thread.replies.map((rep) => (
+                            <div key={rep.id} className="text-xs space-y-0.5">
+                              <span className="font-semibold text-slate-200">
+                                {rep.user.name || "Engineer"}
+                              </span>
+                              <span className="text-slate-500 ml-2 text-[10px]">
+                                {formatRelativeTime(rep.createdAt)}
+                              </span>
+                              <p className="text-slate-400 leading-relaxed">{rep.body}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {replyOpenId === thread.id ? (
+                        <form
+                          onSubmit={(e) => handleDiscussionReply(e, thread.id)}
+                          className="flex gap-2 pt-1"
+                        >
+                          <input
+                            type="text"
+                            value={replyDraft}
+                            onChange={(e) => setReplyDraft(e.target.value)}
+                            placeholder="Write your answer or perspective (min 15 chars)..."
+                            className="flex-1 bg-[#0B0E14] border border-[#1E2430] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                          />
+                          <button
+                            type="submit"
+                            disabled={replyDraft.trim().length < 15}
+                            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold"
+                          >
+                            Send
+                          </button>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyOpenId(thread.id);
+                            setReplyDraft("");
+                          }}
+                          className="text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+                        >
+                          {thread.kind === "question"
+                            ? "Answer this question (+25 XP)"
+                            : "Reply to thread (+15 XP)"}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : activeTab === "leaderboard" ? (
             leaderboardLoading ? (
               <div className="flex justify-center py-20">
                 <div className="w-7 h-7 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
@@ -923,7 +1307,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                   <thead className="bg-[#0B0E14] text-[11px] uppercase tracking-wider text-slate-400 border-b border-[#1E2430]">
                     <tr>
                       <th className="px-5 py-3.5">Rank</th>
-                      <th className="px-5 py-3.5">Reader</th>
+                      <th className="px-5 py-3.5">Builder</th>
                       <th className="px-5 py-3.5 text-center">Level</th>
                       <th className="px-5 py-3.5 text-right">Total XP</th>
                     </tr>
@@ -936,9 +1320,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                           entry.id === user.id ? "bg-indigo-500/[0.06]" : ""
                         }`}
                       >
-                        <td className="px-5 py-3.5 font-semibold text-slate-400">
-                          #{idx + 1}
-                        </td>
+                        <td className="px-5 py-3.5 font-semibold text-slate-400">#{idx + 1}</td>
                         <td className="px-5 py-3.5 flex items-center gap-3">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
@@ -993,23 +1375,17 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
             <div className="bg-[#12161F] border border-[#1E2430] rounded-2xl p-12 text-center max-w-xl mx-auto space-y-3">
               <p className="text-base font-semibold text-white">No articles found</p>
               <p className="text-xs text-slate-400">
-                {activeTab === "bookmarks"
-                  ? "Bookmark articles from your feed to organize them into folders here."
-                  : activeTab === "history"
-                  ? "Open any article in your feed to start building your reading history and streak."
-                  : "Try clearing your search filter or clicking Sync to pull fresh posts."}
+                Try clearing your domain/region filter or click Sync to pull fresh posts from all 70+ global feeds.
               </p>
-              {activeTab === "for-you" && (
-                <button
-                  type="button"
-                  onClick={handleSyncFeeds}
-                  disabled={syncing}
-                  className="inline-flex items-center gap-2 mt-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
-                  Sync Live Feeds
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleSyncFeeds}
+                disabled={syncing}
+                className="inline-flex items-center gap-2 mt-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
+                Sync Global Feeds
+              </button>
             </div>
           ) : (
             <div className="space-y-6">
@@ -1035,7 +1411,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                 ))}
               </div>
 
-              {cursor !== null && activeTab !== "history" && (
+              {cursor !== null && activeTab !== "history" && activeTab !== "briefing" && (
                 <div className="flex justify-center pt-2">
                   <button
                     type="button"
@@ -1046,7 +1422,10 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
                         append: true,
                         search: activeSearch,
                         sourceId: selectedSource?.id || "",
+                        domain: selectedDomain,
+                        region: selectedRegion,
                         folder: selectedFolder,
+                        kindFilter: discussionKind,
                       })
                     }
                     disabled={loadingMore}
@@ -1061,23 +1440,25 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
         </div>
       </div>
 
-      {/* Slide-Over In-App Reader & Comments Drawer */}
+      {/* Slide-Over Reader Drawer with Active Learning Threads & Attention Continuations */}
       <ReaderDrawer
         post={activePost}
         focusComments={focusComments}
         onClose={() => setActivePost(null)}
+        onSelectRelatedPost={(related) => handleOpenReader(related, false)}
         onLike={handleLike}
         onRepost={handleRepost}
         onSave={handleSave}
-        onCommentAdded={handleCommentAdded}
+        onThreadCreated={handleThreadCreated}
       />
 
-      {/* Company Channels Directory Modal */}
+      {/* Global Channels Directory + Submit Feed Modal */}
       <ChannelDirectoryModal
         open={showDirectory}
         sources={allSources}
         onClose={() => setShowDirectory(false)}
         onToggleFollow={handleToggleFollow}
+        onSourceSubmitted={handleSourceSubmitted}
       />
     </div>
   );

@@ -24,33 +24,38 @@ model User {
   layoutDensity String    @default("comfortable")
   emailAlerts   Boolean   @default(true)
   weeklyDigest  Boolean   @default(false)
+  dailyGoal     Int       @default(3)
+  weekendGrace  Boolean   @default(true)
   createdAt     DateTime  @default(now())
 
-  accounts   Account[]
-  sessions   Session[]
-  interests  UserTag[]
-  likes      Like[]
-  comments   Comment[]
-  reposts    Repost[]
-  saves      Save[]
-  readEvents ReadEvent[]
-  xpEvents   XpEvent[]
+  accounts        Account[]
+  sessions        Session[]
+  interests       UserTag[]
+  likes           Like[]
+  comments        Comment[]
+  reposts         Repost[]
+  saves           Save[]
+  readEvents      ReadEvent[]
+  xpEvents        XpEvent[]
   followedSources UserSource[]
+  insightThreads  InsightThread[]
+  threadReplies   ThreadReply[]
+  threadUpvotes   ThreadUpvote[]
 }
 
 model Account {
-  id                 String  @id @default(cuid())
-  userId             String
-  type               String
-  provider           String
-  providerAccountId  String
-  refresh_token      String?  @db.Text
-  access_token       String?  @db.Text
-  expires_at         Int?
-  token_type         String?
-  scope              String?
-  id_token           String?  @db.Text
-  session_state      String?
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -69,6 +74,8 @@ model Tag {
   id      String      @id @default(cuid())
   slug    String      @unique
   label   String
+  pillar  String      @default("Computing, AI & Silicon")
+  domain  String      @default("General")
   users   UserTag[]
   sources SourceTag[]
   posts   PostTag[]
@@ -77,17 +84,20 @@ model Tag {
 model UserTag {
   userId String
   tagId  String
-  user   User @relation(fields: [userId], references: [id])
-  tag    Tag  @relation(fields: [tagId], references: [id])
+  intent String @default("core") // "core" | "learning"
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
   @@id([userId, tagId])
 }
 
 model Source {
-  id          String      @id @default(cuid())
+  id          String       @id @default(cuid())
   name        String
-  feedUrl     String      @unique
+  feedUrl     String       @unique
   siteUrl     String
-  hasFullFeed Boolean     @default(false)
+  region      String       @default("Global")
+  hasFullFeed Boolean      @default(false)
   tags        SourceTag[]
   posts       Post[]
   followers   UserSource[]
@@ -96,38 +106,45 @@ model Source {
 model SourceTag {
   sourceId String
   tagId    String
-  source   Source @relation(fields: [sourceId], references: [id])
-  tag      Tag    @relation(fields: [tagId], references: [id])
+  source   Source @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  tag      Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
   @@id([sourceId, tagId])
 }
 
 model Post {
-  id          String    @id @default(cuid())
-  sourceId    String
-  title       String
-  url         String    @unique
-  author      String?
-  publishedAt DateTime
-  excerpt     String?
-  contentHtml String?
-  imageUrl    String?
-  wordCount   Int?
-  createdAt   DateTime  @default(now())
+  id               String    @id @default(cuid())
+  sourceId         String
+  title            String
+  url              String    @unique
+  author           String?
+  publishedAt      DateTime
+  excerpt          String?
+  contentHtml      String?
+  imageUrl         String?
+  wordCount        Int?
+  termVector       Json?
+  reflectionPrompt String?
+  createdAt        DateTime  @default(now())
 
-  source     Source      @relation(fields: [sourceId], references: [id])
-  tags       PostTag[]
-  likes      Like[]
-  comments   Comment[]
-  reposts    Repost[]
-  saves      Save[]
-  readEvents ReadEvent[]
+  source         Source          @relation(fields: [sourceId], references: [id])
+  tags           PostTag[]
+  likes          Like[]
+  comments       Comment[]
+  reposts        Repost[]
+  saves          Save[]
+  readEvents     ReadEvent[]
+  insightThreads InsightThread[]
 }
 
 model PostTag {
   postId String
   tagId  String
-  post   Post @relation(fields: [postId], references: [id])
-  tag    Tag  @relation(fields: [tagId], references: [id])
+  weight Float  @default(1.0)
+  origin String @default("source") // "source" | "content"
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
   @@id([postId, tagId])
 }
 
@@ -135,8 +152,9 @@ model Like {
   userId    String
   postId    String
   createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id])
-  post Post @relation(fields: [postId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
   @@id([userId, postId])
 }
 
@@ -146,8 +164,8 @@ model Comment {
   postId    String
   body      String
   createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id])
-  post Post @relation(fields: [postId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
 }
 
 model Repost {
@@ -155,8 +173,9 @@ model Repost {
   postId    String
   note      String?
   createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id])
-  post Post @relation(fields: [postId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
   @@id([userId, postId])
 }
 
@@ -165,8 +184,9 @@ model Save {
   postId    String
   label     String?
   createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id])
-  post Post @relation(fields: [postId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
   @@id([userId, postId])
 }
 
@@ -177,9 +197,11 @@ model ReadEvent {
   scrollPct Int
   dwellSec  Int
   xpAwarded Int
+  note      String?
   createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id])
-  post Post @relation(fields: [postId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
   @@id([userId, postId])
 }
 
@@ -189,7 +211,7 @@ model XpEvent {
   amount    Int
   reason    String
   createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id])
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model UserSource {
@@ -197,5 +219,40 @@ model UserSource {
   sourceId String
   user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   source   Source @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
   @@id([userId, sourceId])
+}
+
+model InsightThread {
+  id        String        @id @default(cuid())
+  postId    String
+  userId    String
+  kind      String        @default("analysis") // "analysis" | "application" | "question" | "debate"
+  body      String
+  createdAt DateTime      @default(now())
+  post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replies   ThreadReply[]
+  upvotes   ThreadUpvote[]
+}
+
+model ThreadReply {
+  id        String        @id @default(cuid())
+  threadId  String
+  userId    String
+  body      String
+  isHelpful Boolean       @default(false)
+  createdAt DateTime      @default(now())
+  thread    InsightThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ThreadUpvote {
+  userId    String
+  threadId  String
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  thread    InsightThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@id([userId, threadId])
 }

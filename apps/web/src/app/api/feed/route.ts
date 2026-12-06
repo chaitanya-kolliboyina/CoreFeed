@@ -16,50 +16,89 @@ export async function GET(request: Request) {
   const search = (searchParams.get("search") || "").trim();
   const tab = (searchParams.get("tab") || "for-you").toLowerCase();
   const sourceId = searchParams.get("sourceId") || "";
+  const domain = searchParams.get("domain") || "";
+  const region = searchParams.get("region") || "";
   const folder = searchParams.get("folder") || "";
 
   try {
     const userId = session.user.id;
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
 
-    // Fetch user preferences and interaction states in parallel
-    const [userInterests, readEvents, likes, saves, reposts, followedSources] =
-      await Promise.all([
-        prisma.userTag.findMany({
-          where: { userId },
-          select: { tagId: true },
-        }),
-        prisma.readEvent.findMany({
-          where: { userId },
-          select: { postId: true },
-        }),
-        prisma.like.findMany({
-          where: { userId },
-          select: { postId: true },
-        }),
-        prisma.save.findMany({
-          where: { userId },
-          select: { postId: true, label: true, createdAt: true },
-          orderBy: { createdAt: "desc" },
-        }),
-        prisma.repost.findMany({
-          where: { userId },
-          select: { postId: true },
-        }),
-        prisma.userSource.findMany({
-          where: { userId },
-          select: { sourceId: true },
-        }),
-      ]);
+    const [
+      userMeta,
+      userInterests,
+      readEvents,
+      recentAnchorReads,
+      likes,
+      saves,
+      reposts,
+      followedSources,
+    ] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { dailyGoal: true },
+      }),
+      prisma.userTag.findMany({
+        where: { userId },
+        select: { tagId: true, intent: true },
+      }),
+      prisma.readEvent.findMany({
+        where: { userId },
+        select: { postId: true, createdAt: true },
+      }),
+      prisma.readEvent.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        take: 3,
+        include: {
+          post: {
+            select: {
+              id: true,
+              title: true,
+              publishedAt: true,
+              termVector: true,
+              tags: {
+                include: { tag: { select: { id: true, slug: true, label: true, domain: true } } },
+              },
+            },
+          },
+        },
+      }),
+      prisma.like.findMany({
+        where: { userId },
+        select: { postId: true },
+      }),
+      prisma.save.findMany({
+        where: { userId },
+        select: { postId: true, label: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.repost.findMany({
+        where: { userId },
+        select: { postId: true },
+      }),
+      prisma.userSource.findMany({
+        where: { userId },
+        select: { sourceId: true },
+      }),
+    ]);
 
     const interestTagIds = userInterests.map((ui) => ui.tagId);
+    const learningTagIds = userInterests
+      .filter((ui) => ui.intent === "learning")
+      .map((ui) => ui.tagId);
+
     const readPostIds = readEvents.map((re) => re.postId);
     const readPostSet = new Set(readPostIds);
+    const todayReads = readEvents.filter((re) => new Date(re.createdAt) >= startOfToday).length;
+    const recentAnchors = recentAnchorReads.map((r) => r.post);
+
     const likedPostIds = new Set(likes.map((l) => l.postId));
     const savedPostLabels = new Map(saves.map((s) => [s.postId, s.label || "Reading List"]));
     const repostedPostIds = new Set(reposts.map((r) => r.postId));
     const followedSourceIds = followedSources.map((fs) => fs.sourceId);
 
-    // Build bookmark folder counts across all saved items
     const folderCounts = new Map<string, number>();
     for (const s of saves) {
       const label = s.label || "Reading List";
@@ -69,7 +108,6 @@ export async function GET(request: Request) {
       .map(([label, count]) => ({ label, count }))
       .sort((a, b) => b.count - a.count);
 
-    // Build where filters
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const whereClauses: any[] = [];
 
@@ -83,7 +121,10 @@ export async function GET(request: Request) {
             tags: {
               some: {
                 tag: {
-                  label: { contains: search, mode: "insensitive" },
+                  OR: [
+                    { label: { contains: search, mode: "insensitive" } },
+                    { domain: { contains: search, mode: "insensitive" } },
+                  ],
                 },
               },
             },
@@ -94,6 +135,28 @@ export async function GET(request: Request) {
 
     if (sourceId) {
       whereClauses.push({ sourceId });
+    }
+
+    if (domain) {
+      whereClauses.push({
+        tags: {
+          some: {
+            tag: { domain },
+          },
+        },
+      });
+    }
+
+    if (region && region !== "All") {
+      whereClauses.push({
+        source: { region },
+      });
+    }
+
+    if (tab === "deep-dives") {
+      whereClauses.push({
+        wordCount: { gte: 800 },
+      });
     }
 
     if (tab === "bookmarks") {
@@ -108,42 +171,48 @@ export async function GET(request: Request) {
 
     const where = whereClauses.length > 0 ? { AND: whereClauses } : {};
 
-    // Fetch candidate posts (capped at 250 most recent for speed)
     const posts = await prisma.post.findMany({
       where,
       include: {
         source: true,
         tags: {
-          include: {
-            tag: true,
-          },
+          include: { tag: true },
         },
         _count: {
           select: {
             likes: true,
             comments: true,
             reposts: true,
+            insightThreads: true,
           },
         },
       },
       orderBy: { publishedAt: "desc" },
-      take: 250,
+      take: 300,
     });
 
-    // Order according to requested tab
     type CandidatePost = Omit<(typeof posts)[number], "_count"> & {
-      _count?: { likes: number; comments: number; reposts: number };
+      _count?: {
+        likes: number;
+        comments: number;
+        reposts: number;
+        insightThreads?: number;
+      };
       score?: number;
+      attentionBoost?: number;
     };
+
     let orderedPosts: CandidatePost[] = posts;
 
     if (tab === "popular") {
       orderedPosts = [...posts].sort((a, b) => {
         const engA =
+          (a._count?.insightThreads || 0) * 6 +
           (a._count?.likes || 0) * 3 +
           (a._count?.comments || 0) * 4 +
           (a._count?.reposts || 0) * 3;
         const engB =
+          (b._count?.insightThreads || 0) * 6 +
           (b._count?.likes || 0) * 3 +
           (b._count?.comments || 0) * 4 +
           (b._count?.reposts || 0) * 3;
@@ -156,18 +225,30 @@ export async function GET(request: Request) {
         (a, b) => (saveOrder.get(a.id) ?? 9999) - (saveOrder.get(b.id) ?? 9999)
       );
     } else if (sourceId) {
-      // When viewing a specific channel, sort strictly newest-first
       orderedPosts = [...posts].sort(
         (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
       );
+    } else if (tab === "briefing") {
+      // Finite Daily Briefing: top 8 highest-signal unread articles tuned to Learning Intent + Attention
+      const unread = posts.filter((p) => !readPostSet.has(p.id));
+      const ranked = rankPosts(unread, interestTagIds, [], followedSourceIds, {
+        learningTagIds,
+        recentAnchors,
+        applySourceCap: true,
+      });
+      orderedPosts = ranked.slice(0, 8);
     } else {
-      // Personalized freshness-first ranking
-      orderedPosts = rankPosts(posts, interestTagIds, readPostIds, followedSourceIds);
+      orderedPosts = rankPosts(posts, interestTagIds, readPostIds, followedSourceIds, {
+        learningTagIds,
+        recentAnchors,
+        applySourceCap: true,
+      });
     }
 
-    const sliced = orderedPosts.slice(cursor, cursor + limit);
-    const hasMore = cursor + limit < orderedPosts.length;
-    const nextCursor = hasMore ? cursor + limit : null;
+    const effectiveLimit = tab === "briefing" ? 8 : limit;
+    const sliced = orderedPosts.slice(cursor, cursor + effectiveLimit);
+    const hasMore = tab !== "briefing" && cursor + effectiveLimit < orderedPosts.length;
+    const nextCursor = hasMore ? cursor + effectiveLimit : null;
 
     const latestPostAt =
       posts.length > 0
@@ -182,36 +263,49 @@ export async function GET(request: Request) {
             .toISOString()
         : null;
 
-    const payloadPosts = sliced.map((post) => ({
-      id: post.id,
-      title: post.title,
-      url: post.url,
-      author: post.author,
-      excerpt: post.excerpt,
-      contentHtml: post.contentHtml,
-      imageUrl: post.imageUrl,
-      publishedAt: post.publishedAt,
-      wordCount: post.wordCount,
-      source: {
-        id: post.source.id,
-        name: post.source.name,
-        siteUrl: post.source.siteUrl,
-      },
-      tags: post.tags.map((t) => ({
-        id: t.tag.id,
-        slug: t.tag.slug,
-        label: t.tag.label,
-      })),
-      isLiked: likedPostIds.has(post.id),
-      isSaved: savedPostLabels.has(post.id),
-      bookmarkLabel: savedPostLabels.get(post.id) || null,
-      isReposted: repostedPostIds.has(post.id),
-      isRead: readPostSet.has(post.id),
-      likesCount: post._count?.likes || 0,
-      commentsCount: post._count?.comments || 0,
-      repostsCount: post._count?.reposts || 0,
-      score: post.score ?? 0,
-    }));
+    const payloadPosts = sliced.map((post) => {
+      const sortedTags = [...post.tags].sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1));
+      const uniqueDomains = Array.from(new Set(sortedTags.map((t) => t.tag.domain)));
+      const matchesLearningGoal = sortedTags.some((t) => learningTagIds.includes(t.tagId));
+
+      return {
+        id: post.id,
+        title: post.title,
+        url: post.url,
+        author: post.author,
+        excerpt: post.excerpt,
+        contentHtml: post.contentHtml,
+        imageUrl: post.imageUrl,
+        publishedAt: post.publishedAt,
+        wordCount: post.wordCount,
+        reflectionPrompt: post.reflectionPrompt,
+        source: {
+          id: post.source.id,
+          name: post.source.name,
+          siteUrl: post.source.siteUrl,
+          region: post.source.region,
+        },
+        tags: sortedTags.map((t) => ({
+          id: t.tag.id,
+          slug: t.tag.slug,
+          label: t.tag.label,
+          domain: t.tag.domain,
+          weight: t.weight,
+        })),
+        domains: uniqueDomains,
+        matchesLearningGoal,
+        isLiked: likedPostIds.has(post.id),
+        isSaved: savedPostLabels.has(post.id),
+        bookmarkLabel: savedPostLabels.get(post.id) || null,
+        isReposted: repostedPostIds.has(post.id),
+        isRead: readPostSet.has(post.id),
+        likesCount: post._count?.likes || 0,
+        commentsCount: post._count?.comments || 0,
+        repostsCount: post._count?.reposts || 0,
+        threadsCount: post._count?.insightThreads || 0,
+        score: post.score ?? 0,
+      };
+    });
 
     return NextResponse.json({
       posts: payloadPosts,
@@ -219,6 +313,8 @@ export async function GET(request: Request) {
       totalCount: orderedPosts.length,
       bookmarkFolders,
       latestPostAt,
+      todayReads,
+      dailyGoal: userMeta?.dailyGoal || 3,
     });
   } catch (error: unknown) {
     const err = error as Error;

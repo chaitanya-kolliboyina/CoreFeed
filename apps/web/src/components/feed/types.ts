@@ -8,6 +8,7 @@ export interface UserStats {
   currentStreak: number;
   longestStreak: number;
   layoutDensity?: string;
+  dailyGoal?: number;
 }
 
 export interface PostItem {
@@ -20,16 +21,24 @@ export interface PostItem {
   imageUrl?: string | null;
   publishedAt: string;
   wordCount: number | null;
+  reflectionPrompt?: string | null;
+  attentionScore?: number;
+  bridgeDomain?: string | null;
   source: {
     id?: string;
     name: string;
     siteUrl: string;
+    region?: string;
   };
   tags: {
     id: string;
     slug: string;
     label: string;
+    domain?: string;
+    weight?: number;
   }[];
+  domains?: string[];
+  matchesLearningGoal?: boolean;
   isLiked: boolean;
   isSaved: boolean;
   bookmarkLabel: string | null;
@@ -38,16 +47,19 @@ export interface PostItem {
   likesCount: number;
   commentsCount: number;
   repostsCount: number;
+  threadsCount?: number;
 }
 
 export interface CompanySource {
   id: string;
   name: string;
   siteUrl: string;
+  region?: string;
   tags: {
     id: string;
     slug: string;
     label: string;
+    domain?: string;
   }[];
   isFollowed: boolean;
 }
@@ -74,6 +86,66 @@ export interface CommentItem {
   };
 }
 
+export interface ThreadReplyItem {
+  id: string;
+  body: string;
+  isHelpful: boolean;
+  createdAt: string;
+  user: {
+    id: string;
+    name: string | null;
+    image: string | null;
+    level: number;
+  };
+}
+
+export interface InsightThreadItem {
+  id: string;
+  postId: string;
+  kind: "analysis" | "application" | "question" | "debate" | string;
+  body: string;
+  createdAt: string;
+  user: {
+    id: string;
+    name: string | null;
+    image: string | null;
+    level: number;
+  };
+  post: {
+    id: string;
+    title: string;
+    url: string;
+    sourceName: string;
+    domains: string[];
+  };
+  upvotesCount: number;
+  isUpvoted: boolean;
+  replies: ThreadReplyItem[];
+}
+
+export interface DomainMasteryItem {
+  domain: string;
+  pillar: string;
+  xp: number;
+  level: number;
+  progressPct: number;
+  reads: number;
+  threads: number;
+  replies: number;
+  intent: "learning" | "core" | "explored";
+}
+
+export interface MasterySummary {
+  dailyGoal: number;
+  todayReads: number;
+  weekendGrace: boolean;
+  totalReads: number;
+  totalThreads: number;
+  totalReplies: number;
+  domainsExplored: number;
+  mastery: DomainMasteryItem[];
+}
+
 export interface LeaderboardUser {
   id: string;
   name: string | null;
@@ -87,7 +159,16 @@ export interface BookmarkFolder {
   count: number;
 }
 
-export type FeedTab = "for-you" | "popular" | "bookmarks" | "history" | "leaderboard";
+export type FeedTab =
+  | "briefing"
+  | "for-you"
+  | "deep-dives"
+  | "discussions"
+  | "popular"
+  | "bookmarks"
+  | "history"
+  | "leaderboard";
+
 export type LayoutMode = "grid" | "list";
 
 export function formatRelativeTime(dateStr: string): string {

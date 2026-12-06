@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@repo/db";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const tags = await prisma.tag.findMany({
-      orderBy: {
-        label: "asc",
-      },
+      orderBy: [{ pillar: "asc" }, { domain: "asc" }, { label: "asc" }],
     });
     return NextResponse.json(tags);
   } catch (error: unknown) {

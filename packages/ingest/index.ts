@@ -1,11 +1,17 @@
 import Parser from 'rss-parser';
 import { JSDOM } from 'jsdom';
 import { Readability } from '@mozilla/readability';
-import { prisma } from '@repo/db';
+import {
+  prisma,
+  classifyArticle,
+  buildTermVector,
+  generateReflectionPrompt,
+} from '@repo/db';
 
 export const DEFAULT_MAX_AGE_DAYS = 30;
 const FEED_TIMEOUT_MS = 10_000;
-const CONCURRENCY = 6;
+const CONCURRENCY = 8;
+const MAX_ITEMS_PER_FEED = 12;
 
 interface CustomFeedItem {
   contentEncoded?: string;
@@ -32,12 +38,10 @@ export function extractImageUrl(
   item: Parser.Item & CustomFeedItem,
   rawHtml: string
 ): string | null {
-  // 1. Standard RSS enclosure
   if (item.enclosure?.url && (!item.enclosure.type || item.enclosure.type.startsWith('image/'))) {
     return item.enclosure.url;
   }
 
-  // 2. media:content or media:thumbnail
   const mediaCandidates = [item.mediaContent, item.mediaThumbnail];
   for (const media of mediaCandidates) {
     if (!media) continue;
@@ -50,7 +54,6 @@ export function extractImageUrl(
     }
   }
 
-  // 3. First valid <img> inside HTML content (ignore 1x1 tracking pixels)
   if (rawHtml) {
     const imgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
     let match: RegExpExecArray | null;
@@ -76,7 +79,6 @@ export function isWithinFreshnessWindow(
 ): boolean {
   if (Number.isNaN(publishedAt.getTime())) return false;
   const ageMs = now.getTime() - publishedAt.getTime();
-  // Allow slight future clock skew (up to 48h), reject items older than maxAgeDays
   if (ageMs < -48 * 60 * 60 * 1000) return false;
   return ageMs <= maxAgeDays * 24 * 60 * 60 * 1000;
 }
@@ -84,7 +86,7 @@ export function isWithinFreshnessWindow(
 function cleanHtml(
   html: string,
   url: string
-): { contentHtml: string; wordCount: number; excerpt: string } {
+): { contentHtml: string; wordCount: number; excerpt: string; plainText: string } {
   const dom = new JSDOM(html, { url });
   const reader = new Readability(dom.window.document);
   const article = reader.parse();
@@ -94,18 +96,20 @@ function cleanHtml(
     return {
       contentHtml: html,
       wordCount: plain ? plain.split(/\s+/).length : 0,
-      excerpt: plain.slice(0, 220) + (plain.length > 220 ? '...' : ''),
+      excerpt: plain.slice(0, 240) + (plain.length > 240 ? '...' : ''),
+      plainText: plain,
     };
   }
 
-  const text = article.textContent.replace(/\s+/g, ' ').trim();
-  const wordCount = text ? text.split(/\s+/).length : 0;
-  const excerpt = text.slice(0, 220) + (text.length > 220 ? '...' : '');
+  const plainText = article.textContent.replace(/\s+/g, ' ').trim();
+  const wordCount = plainText ? plainText.split(/\s+/).length : 0;
+  const excerpt = plainText.slice(0, 240) + (plainText.length > 240 ? '...' : '');
 
   return {
     contentHtml: article.content,
     wordCount,
     excerpt,
+    plainText,
   };
 }
 
@@ -119,17 +123,20 @@ export interface IngestSummary {
 }
 
 export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): Promise<IngestSummary> {
-  console.log(`Starting feed ingestion (freshness window: ${maxAgeDays} days)...`);
+  console.log(`Starting multi-domain ingestion (freshness window: ${maxAgeDays} days)...`);
 
-  const sources = await prisma.source.findMany({
-    include: {
-      tags: {
-        include: {
-          tag: true,
+  const [sources, allTags] = await Promise.all([
+    prisma.source.findMany({
+      include: {
+        tags: {
+          include: { tag: true },
         },
       },
-    },
-  });
+    }),
+    prisma.tag.findMany({ select: { id: true, slug: true } }),
+  ]);
+
+  const tagIdBySlug = new Map(allTags.map((t) => [t.slug, t.id]));
 
   const summary: IngestSummary = {
     sourcesChecked: sources.length,
@@ -147,7 +154,7 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
       const feed = await parser.parseURL(source.feedUrl);
       summary.sourcesSucceeded += 1;
 
-      const items = feed.items.slice(0, 25);
+      const items = feed.items.slice(0, MAX_ITEMS_PER_FEED);
       for (const item of items) {
         if (!item.link) continue;
 
@@ -161,19 +168,45 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
 
         const rawContent = item.contentEncoded || item.content || item.summary || '';
         const imageUrl = extractImageUrl(item, rawContent);
+        const title = (item.title || 'Untitled').trim();
 
         const existing = await prisma.post.findUnique({
           where: { url: item.link },
-          select: { id: true, imageUrl: true },
+          select: { id: true, imageUrl: true, termVector: true, reflectionPrompt: true, excerpt: true },
         });
 
         if (existing) {
-          // Backfill thumbnail if missing
-          if (!existing.imageUrl && imageUrl) {
+          // Backfill thumbnail, termVector, reflectionPrompt & content tags on older ingested posts
+          if (!existing.termVector || !existing.reflectionPrompt || (!existing.imageUrl && imageUrl)) {
+            const excerptStr = existing.excerpt || (item.contentSnippet || '').replace(/\s+/g, ' ').trim();
+            const classified = classifyArticle(title, excerptStr);
+            const termVector = buildTermVector(title, excerptStr);
+            const reflectionPrompt = generateReflectionPrompt(title, classified);
+
             await prisma.post.update({
               where: { id: existing.id },
-              data: { imageUrl },
+              data: {
+                imageUrl: existing.imageUrl || imageUrl,
+                termVector,
+                reflectionPrompt,
+              },
             });
+
+            const contentTagRows = classified
+              .map((c) => {
+                const tagId = tagIdBySlug.get(c.slug);
+                return tagId
+                  ? { postId: existing.id, tagId, weight: c.weight, origin: 'content' }
+                  : null;
+              })
+              .filter((r): r is NonNullable<typeof r> => Boolean(r));
+
+            if (contentTagRows.length > 0) {
+              await prisma.postTag.createMany({
+                data: contentTagRows,
+                skipDuplicates: true,
+              });
+            }
             summary.postsUpdated += 1;
           }
           continue;
@@ -182,30 +215,37 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
         const isLongFeed = rawContent.length > 1000;
         let contentHtml: string | null = null;
         let wordCount: number | null = null;
+        let plainBody = '';
         let excerpt = (item.contentSnippet || '').replace(/\s+/g, ' ').trim();
 
         if ((source.hasFullFeed || isLongFeed) && rawContent) {
           const cleaned = cleanHtml(rawContent, item.link);
           contentHtml = cleaned.contentHtml;
           wordCount = cleaned.wordCount;
+          plainBody = cleaned.plainText;
           if (!excerpt) {
             excerpt = cleaned.excerpt;
           }
         }
 
         if (!excerpt && rawContent) {
-          excerpt = rawContent.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          plainBody = rawContent.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          excerpt = plainBody;
         }
 
         if (!wordCount && rawContent) {
-          const plain = rawContent.replace(/<[^>]+>/g, ' ').trim();
+          const plain = plainBody || rawContent.replace(/<[^>]+>/g, ' ').trim();
           wordCount = plain ? plain.split(/\s+/).length : 250;
         }
+
+        const classified = classifyArticle(title, excerpt, plainBody);
+        const termVector = buildTermVector(title, excerpt, plainBody);
+        const reflectionPrompt = generateReflectionPrompt(title, classified);
 
         const post = await prisma.post.create({
           data: {
             sourceId: source.id,
-            title: (item.title || 'Untitled').trim(),
+            title,
             url: item.link,
             author: item.creator || (item as { author?: string }).author || source.name,
             publishedAt,
@@ -213,14 +253,30 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
             contentHtml,
             imageUrl,
             wordCount: wordCount || 300,
+            termVector,
+            reflectionPrompt,
           },
         });
 
-        if (source.tags.length > 0) {
+        // Merge content-classified weighted tags (primary) + source baseline tags (fallback/secondary)
+        const postTagMap = new Map<string, { weight: number; origin: string }>();
+        for (const st of source.tags) {
+          postTagMap.set(st.tagId, { weight: 0.65, origin: 'source' });
+        }
+        for (const c of classified) {
+          const tagId = tagIdBySlug.get(c.slug);
+          if (tagId) {
+            postTagMap.set(tagId, { weight: c.weight, origin: 'content' });
+          }
+        }
+
+        if (postTagMap.size > 0) {
           await prisma.postTag.createMany({
-            data: source.tags.map((st) => ({
+            data: Array.from(postTagMap.entries()).map(([tagId, meta]) => ({
               postId: post.id,
-              tagId: st.tagId,
+              tagId,
+              weight: meta.weight,
+              origin: meta.origin,
             })),
             skipDuplicates: true,
           });
@@ -229,7 +285,7 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
         summary.postsCreated += 1;
       }
 
-      console.log(`✓ ${source.name} (${feed.items.length} items checked)`);
+      console.log(`✓ ${source.name} (${items.length}/${feed.items.length} checked)`);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       summary.errors.push({ source: source.name, message });
@@ -243,7 +299,7 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
   }
 
   console.log(
-    `Ingestion finished: ${summary.postsCreated} created, ${summary.postsUpdated} backfilled, ${summary.postsSkippedOld} older than ${maxAgeDays}d skipped (${summary.sourcesSucceeded}/${summary.sourcesChecked} feeds ok).`
+    `Ingestion finished: ${summary.postsCreated} created, ${summary.postsUpdated} enriched, ${summary.postsSkippedOld} older than ${maxAgeDays}d skipped (${summary.sourcesSucceeded}/${summary.sourcesChecked} feeds ok).`
   );
   return summary;
 }

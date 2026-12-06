@@ -22,6 +22,7 @@ export default async function FeedPage() {
       currentStreak: true,
       longestStreak: true,
       layoutDensity: true,
+      dailyGoal: true,
       _count: {
         select: {
           interests: true,
@@ -34,7 +35,6 @@ export default async function FeedPage() {
     redirect("/login");
   }
 
-  // First-time users without topics are routed straight to onboarding
   if (user._count.interests === 0) {
     redirect("/onboarding");
   }
@@ -52,6 +52,7 @@ export default async function FeedPage() {
           currentStreak: user.currentStreak,
           longestStreak: user.longestStreak,
           layoutDensity: user.layoutDensity,
+          dailyGoal: user.dailyGoal,
         }}
       />
     </main>

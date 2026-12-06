@@ -12,23 +12,21 @@ export async function GET() {
   const userId = session.user.id;
 
   try {
-    const sources = await prisma.source.findMany({
-      include: {
-        tags: {
-          include: {
-            tag: true,
+    const [sources, userFollows] = await Promise.all([
+      prisma.source.findMany({
+        include: {
+          tags: {
+            include: { tag: true },
           },
         },
-      },
-      orderBy: {
-        name: "asc",
-      },
-    });
+        orderBy: { name: "asc" },
+      }),
+      prisma.userSource.findMany({
+        where: { userId },
+        select: { sourceId: true },
+      }),
+    ]);
 
-    const userFollows = await prisma.userSource.findMany({
-      where: { userId },
-      select: { sourceId: true },
-    });
     const followedIds = new Set(userFollows.map((f) => f.sourceId));
 
     const result = sources.map((source) => ({
@@ -36,10 +34,12 @@ export async function GET() {
       name: source.name,
       siteUrl: source.siteUrl,
       feedUrl: source.feedUrl,
+      region: source.region,
       tags: source.tags.map((t) => ({
         id: t.tag.id,
         slug: t.tag.slug,
         label: t.tag.label,
+        domain: t.tag.domain,
       })),
       isFollowed: followedIds.has(source.id),
     }));

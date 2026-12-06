@@ -1,9 +1,14 @@
-import { prisma } from "@repo/db";
+import {
+  prisma,
+  classifyArticle,
+  buildTermVector,
+  generateReflectionPrompt,
+} from "@repo/db";
 
 const FEED_TIMEOUT_MS = 8_000;
-const CONCURRENCY = 6;
+const CONCURRENCY = 8;
 const DEFAULT_MAX_AGE_DAYS = 30;
-const MAX_ITEMS_PER_FEED = 20;
+const MAX_ITEMS_PER_FEED = 12;
 
 export interface ParsedFeedItem {
   title: string;
@@ -41,8 +46,9 @@ function extractTagContent(block: string, tagNames: string[]): string {
 }
 
 function extractAtomLink(block: string): string {
-  const altMatch = block.match(/<link[^>]+rel=["']alternate["'][^>]+href=["']([^"']+)["'][^>]*>/i)
-    || block.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']alternate["'][^>]*>/i);
+  const altMatch =
+    block.match(/<link[^>]+rel=["']alternate["'][^>]+href=["']([^"']+)["'][^>]*>/i) ||
+    block.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']alternate["'][^>]*>/i);
   if (altMatch?.[1]) return decodeXmlEntities(altMatch[1]).trim();
 
   const hrefMatch = block.match(/<link[^>]+href=["']([^"']+)["'][^>]*>/i);
@@ -96,7 +102,9 @@ function stripHtml(html: string): string {
 
 export function parseFeedXml(xml: string, defaultAuthor: string): ParsedFeedItem[] {
   const isAtom = /<entry[\s>]/i.test(xml) && !/<item[\s>]/i.test(xml);
-  const blockRegex = isAtom ? /<entry\b[^>]*>([\s\S]*?)<\/entry>/gi : /<item\b[^>]*>([\s\S]*?)<\/item>/gi;
+  const blockRegex = isAtom
+    ? /<entry\b[^>]*>([\s\S]*?)<\/entry>/gi
+    : /<item\b[^>]*>([\s\S]*?)<\/item>/gi;
   const items: ParsedFeedItem[] = [];
   let match: RegExpExecArray | null;
 
@@ -148,12 +156,14 @@ export interface LiveSyncResult {
 export async function syncLiveFeeds(
   maxAgeDays: number = DEFAULT_MAX_AGE_DAYS
 ): Promise<LiveSyncResult> {
-  const sources = await prisma.source.findMany({
-    include: {
-      tags: true,
-    },
-  });
+  const [sources, allTags] = await Promise.all([
+    prisma.source.findMany({
+      include: { tags: true },
+    }),
+    prisma.tag.findMany({ select: { id: true, slug: true } }),
+  ]);
 
+  const tagIdBySlug = new Map(allTags.map((t) => [t.slug, t.id]));
   const now = new Date();
   const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
   let sourcesSucceeded = 0;
@@ -185,19 +195,31 @@ export async function syncLiveFeeds(
 
         const existing = await prisma.post.findUnique({
           where: { url: item.url },
-          select: { id: true, imageUrl: true },
+          select: { id: true, imageUrl: true, termVector: true },
         });
 
         if (existing) {
-          if (!existing.imageUrl && item.imageUrl) {
+          if (!existing.termVector || (!existing.imageUrl && item.imageUrl)) {
+            const classified = classifyArticle(item.title, item.excerpt);
+            const termVector = buildTermVector(item.title, item.excerpt);
+            const reflectionPrompt = generateReflectionPrompt(item.title, classified);
+
             await prisma.post.update({
               where: { id: existing.id },
-              data: { imageUrl: item.imageUrl },
+              data: {
+                imageUrl: existing.imageUrl || item.imageUrl,
+                termVector,
+                reflectionPrompt,
+              },
             });
             postsUpdated += 1;
           }
           continue;
         }
+
+        const classified = classifyArticle(item.title, item.excerpt);
+        const termVector = buildTermVector(item.title, item.excerpt);
+        const reflectionPrompt = generateReflectionPrompt(item.title, classified);
 
         const created = await prisma.post.create({
           data: {
@@ -210,14 +232,29 @@ export async function syncLiveFeeds(
             contentHtml: item.contentHtml,
             imageUrl: item.imageUrl,
             wordCount: item.wordCount,
+            termVector,
+            reflectionPrompt,
           },
         });
 
-        if (source.tags.length > 0) {
+        const tagWeights = new Map<string, { weight: number; origin: string }>();
+        for (const st of source.tags) {
+          tagWeights.set(st.tagId, { weight: 0.65, origin: "source" });
+        }
+        for (const c of classified) {
+          const tagId = tagIdBySlug.get(c.slug);
+          if (tagId) {
+            tagWeights.set(tagId, { weight: c.weight, origin: "content" });
+          }
+        }
+
+        if (tagWeights.size > 0) {
           await prisma.postTag.createMany({
-            data: source.tags.map((st) => ({
+            data: Array.from(tagWeights.entries()).map(([tagId, meta]) => ({
               postId: created.id,
-              tagId: st.tagId,
+              tagId,
+              weight: meta.weight,
+              origin: meta.origin,
             })),
             skipDuplicates: true,
           });

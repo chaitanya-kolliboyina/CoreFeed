@@ -1,16 +1,7 @@
 import { PrismaClient } from '@prisma/client';
+import { TAXONOMY_TAGS } from '../taxonomy';
 
 const prisma = new PrismaClient();
-
-const STALE_MOCK_POST_URLS = [
-  'https://www.jpl.nasa.gov/news/mars-2026-rover',
-  'https://www.asml.com/en/news/quantum-dots',
-  'https://cerncourier.com/nuclear-materials-fusion',
-  'https://www.intel.com/research/silicon-photonics',
-  'https://www.technologyreview.com/crispr-diagnostics',
-  'https://www.spacex.com/starship-flight-profiles',
-  'https://www.nrel.gov/perovskite-efficiency',
-];
 
 const BROKEN_FEED_URLS = [
   'https://www.asml.com/feed',
@@ -19,68 +10,653 @@ const BROKEN_FEED_URLS = [
   'https://www.uber.com/en-IN/blog/engineering/rss/',
   'https://stripe.com/blog/engineering/rss',
   'https://github.blog/category/engineering/feed/',
+  'https://semiengineering.com/feed/',
+];
+
+interface SeedSource {
+  name: string;
+  siteUrl: string;
+  feedUrl: string;
+  region: 'Global' | 'US' | 'India' | 'China & Asia' | 'Europe';
+  tags: string[];
+  hasFullFeed: boolean;
+}
+
+const VERIFIED_SOURCES: SeedSource[] = [
+  // =========================================================================
+  // India Engineering & AI
+  // =========================================================================
+  {
+    name: 'Zerodha Tech',
+    siteUrl: 'https://zerodha.tech/',
+    feedUrl: 'https://zerodha.tech/index.xml',
+    region: 'India',
+    tags: ['backend', 'system-design', 'databases', 'devops'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Razorpay Engineering',
+    siteUrl: 'https://engineering.razorpay.com/',
+    feedUrl: 'https://engineering.razorpay.com/feed',
+    region: 'India',
+    tags: ['backend', 'system-design', 'security', 'mobile'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Postman Blog',
+    siteUrl: 'https://blog.postman.com/',
+    feedUrl: 'https://blog.postman.com/feed/',
+    region: 'India',
+    tags: ['backend', 'devops', 'ai-ml', 'frontend'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Analytics India Magazine',
+    siteUrl: 'https://analyticsindiamag.com/',
+    feedUrl: 'https://analyticsindiamag.com/feed/',
+    region: 'India',
+    tags: ['ai-ml', 'llm-inference', 'agentic-ai', 'semiconductors'],
+    hasFullFeed: false,
+  },
+
+  // =========================================================================
+  // China & East Asia Innovation
+  // =========================================================================
+  {
+    name: 'Qwen (Alibaba) Research',
+    siteUrl: 'https://qwenlm.github.io/blog/',
+    feedUrl: 'https://qwenlm.github.io/blog/index.xml',
+    region: 'China & Asia',
+    tags: ['ai-ml', 'llm-inference', 'multimodal-ai', 'agentic-ai'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'DeepSeek Research Updates',
+    siteUrl: 'https://github.com/deepseek-ai/DeepSeek-V3',
+    feedUrl: 'https://github.com/deepseek-ai/DeepSeek-V3/commits/main.atom',
+    region: 'China & Asia',
+    tags: ['ai-ml', 'llm-inference', 'hpc-gpu'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Moonshot Kimi Updates',
+    siteUrl: 'https://github.com/MoonshotAI/Kimi-k1.5',
+    feedUrl: 'https://github.com/MoonshotAI/Kimi-k1.5/commits/main.atom',
+    region: 'China & Asia',
+    tags: ['ai-ml', 'agentic-ai', 'multimodal-ai'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Mercari Engineering',
+    siteUrl: 'https://engineering.mercari.com/en/blog/',
+    feedUrl: 'https://engineering.mercari.com/en/blog/feed.xml',
+    region: 'China & Asia',
+    tags: ['backend', 'recsys', 'social-graph-algos', 'mobile'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'LY Corp / LINE Tech',
+    siteUrl: 'https://techblog.lycorp.co.jp/en/',
+    feedUrl: 'https://techblog.lycorp.co.jp/en/feed/index.xml',
+    region: 'China & Asia',
+    tags: ['backend', 'system-design', 'recsys', 'ai-ml'],
+    hasFullFeed: true,
+  },
+
+  // =========================================================================
+  // Europe Engineering, Silicon & Science
+  // =========================================================================
+  {
+    name: 'Zalando Engineering',
+    siteUrl: 'https://engineering.zalando.com/',
+    feedUrl: 'https://engineering.zalando.com/atom.xml',
+    region: 'Europe',
+    tags: ['backend', 'recsys', 'devops', 'system-design'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Spotify Engineering',
+    siteUrl: 'https://engineering.atspotify.com/',
+    feedUrl: 'https://engineering.atspotify.com/feed/',
+    region: 'Europe',
+    tags: ['backend', 'recsys', 'mobile', 'ai-ml'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Arm Newsroom & Silicon',
+    siteUrl: 'https://newsroom.arm.com/',
+    feedUrl: 'https://newsroom.arm.com/feed',
+    region: 'Europe',
+    tags: ['semiconductors', 'embedded-ai-chips', 'ai-accelerators', 'vlsi-rtl'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Hugging Face Blog',
+    siteUrl: 'https://huggingface.co/blog',
+    feedUrl: 'https://huggingface.co/blog/feed.xml',
+    region: 'Europe',
+    tags: ['ai-ml', 'llm-inference', 'agentic-ai', 'multimodal-ai'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'CERN Courier',
+    siteUrl: 'https://cerncourier.com/',
+    feedUrl: 'https://cerncourier.com/feed/',
+    region: 'Europe',
+    tags: ['nuclear-engineering', 'quantum-computing', 'material-science', 'supercomputing'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Chemistry World (RSC)',
+    siteUrl: 'https://www.chemistryworld.com/',
+    feedUrl: 'https://www.chemistryworld.com/426.rss',
+    region: 'Europe',
+    tags: ['chemical-engineering', 'biochemistry', 'material-science', 'polymers-carbon-hydrogen'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Nature Biotechnology',
+    siteUrl: 'https://www.nature.com/nbt/',
+    feedUrl: 'https://www.nature.com/nbt.rss',
+    region: 'Europe',
+    tags: ['bioengineering', 'computational-biology', 'biochemistry'],
+    hasFullFeed: false,
+  },
+
+  // =========================================================================
+  // Semiconductors, VLSI, Embedded AI & HPC
+  // =========================================================================
+  {
+    name: 'SemiWiki',
+    siteUrl: 'https://semiwiki.com/',
+    feedUrl: 'https://semiwiki.com/feed/',
+    region: 'US',
+    tags: ['semiconductors', 'vlsi-rtl', 'lithography-fab', 'ai-accelerators'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Chips and Cheese',
+    siteUrl: 'https://chipsandcheese.com/',
+    feedUrl: 'https://chipsandcheese.com/feed/',
+    region: 'US',
+    tags: ['semiconductors', 'hpc-gpu', 'ai-accelerators', 'vlsi-rtl'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Embedded.com',
+    siteUrl: 'https://www.embedded.com/',
+    feedUrl: 'https://www.embedded.com/feed/',
+    region: 'US',
+    tags: ['embedded-ai-chips', 'semiconductors', 'robotics', 'networking-kernels'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'NVIDIA Developer Blog',
+    siteUrl: 'https://developer.nvidia.com/blog/',
+    feedUrl: 'https://developer.nvidia.com/blog/feed/',
+    region: 'US',
+    tags: ['hpc-gpu', 'ai-accelerators', 'llm-inference', 'robotics'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'The Next Platform',
+    siteUrl: 'https://www.nextplatform.com/',
+    feedUrl: 'https://www.nextplatform.com/feed/',
+    region: 'US',
+    tags: ['supercomputing', 'hpc-gpu', 'datacenters-hosting', 'ai-accelerators'],
+    hasFullFeed: false,
+  },
+
+  // =========================================================================
+  // Distributed Systems, Backend, AI, RecSys, Security & Web
+  // =========================================================================
+  {
+    name: 'Cloudflare Blog',
+    siteUrl: 'https://blog.cloudflare.com/',
+    feedUrl: 'https://blog.cloudflare.com/rss/',
+    region: 'US',
+    tags: ['networking-kernels', 'datacenters-hosting', 'security', 'system-design'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Netflix TechBlog',
+    siteUrl: 'https://netflixtechblog.com/',
+    feedUrl: 'https://netflixtechblog.com/feed',
+    region: 'US',
+    tags: ['system-design', 'recsys', 'backend', 'ai-ml'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Meta Engineering',
+    siteUrl: 'https://engineering.fb.com/',
+    feedUrl: 'https://engineering.fb.com/feed/',
+    region: 'US',
+    tags: ['system-design', 'recsys', 'social-graph-algos', 'ai-ml', 'datacenters-hosting'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Pinterest Engineering',
+    siteUrl: 'https://medium.com/pinterest-engineering',
+    feedUrl: 'https://medium.com/feed/pinterest-engineering',
+    region: 'US',
+    tags: ['recsys', 'search-retrieval', 'social-graph-algos', 'ai-ml'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Airbnb Engineering',
+    siteUrl: 'https://medium.com/airbnb-engineering',
+    feedUrl: 'https://medium.com/feed/airbnb-engineering',
+    region: 'US',
+    tags: ['recsys', 'search-retrieval', 'backend', 'frontend'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'GitHub Engineering',
+    siteUrl: 'https://github.blog/engineering/',
+    feedUrl: 'https://github.blog/engineering/feed/',
+    region: 'US',
+    tags: ['devops', 'backend', 'security', 'agentic-ai'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Discord Blog',
+    siteUrl: 'https://discord.com/blog',
+    feedUrl: 'https://discord.com/blog/rss.xml',
+    region: 'US',
+    tags: ['system-design', 'rust', 'databases', 'backend'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Slack Engineering',
+    siteUrl: 'https://slack.engineering/',
+    feedUrl: 'https://slack.engineering/feed/',
+    region: 'US',
+    tags: ['backend', 'frontend', 'system-design'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Dropbox Tech',
+    siteUrl: 'https://dropbox.tech/',
+    feedUrl: 'https://dropbox.tech/feed',
+    region: 'US',
+    tags: ['databases', 'system-design', 'rust', 'ai-ml'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Stripe Blog',
+    siteUrl: 'https://stripe.com/blog',
+    feedUrl: 'https://stripe.com/blog/feed.rss',
+    region: 'US',
+    tags: ['backend', 'system-design', 'databases', 'security'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'PyTorch Blog',
+    siteUrl: 'https://pytorch.org/blog/',
+    feedUrl: 'https://pytorch.org/blog/feed.xml',
+    region: 'US',
+    tags: ['ai-ml', 'hpc-gpu', 'llm-inference'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'OpenAI News',
+    siteUrl: 'https://openai.com/news/',
+    feedUrl: 'https://openai.com/news/rss.xml',
+    region: 'US',
+    tags: ['ai-ml', 'agentic-ai', 'ai-evals-safety', 'multimodal-ai'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Trail of Bits',
+    siteUrl: 'https://blog.trailofbits.com/',
+    feedUrl: 'https://blog.trailofbits.com/feed/',
+    region: 'US',
+    tags: ['security', 'rust', 'web3'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Rust Blog',
+    siteUrl: 'https://blog.rust-lang.org/',
+    feedUrl: 'https://blog.rust-lang.org/feed.xml',
+    region: 'Global',
+    tags: ['rust', 'backend', 'networking-kernels'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Vercel Blog',
+    siteUrl: 'https://vercel.com/blog',
+    feedUrl: 'https://vercel.com/atom',
+    region: 'US',
+    tags: ['frontend', 'react', 'typescript', 'datacenters-hosting'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Martin Fowler',
+    siteUrl: 'https://martinfowler.com/',
+    feedUrl: 'https://martinfowler.com/feed.atom',
+    region: 'Global',
+    tags: ['system-design', 'backend'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Overreacted',
+    siteUrl: 'https://overreacted.io/',
+    feedUrl: 'https://overreacted.io/rss.xml',
+    region: 'US',
+    tags: ['frontend', 'react', 'typescript'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Canva Engineering',
+    siteUrl: 'https://www.canva.dev/blog/engineering/',
+    feedUrl: 'https://www.canva.dev/blog/engineering/rss.xml',
+    region: 'Global',
+    tags: ['frontend', 'backend', 'system-design'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'Ars Technica',
+    siteUrl: 'https://arstechnica.com/',
+    feedUrl: 'https://feeds.arstechnica.com/arstechnica/index',
+    region: 'US',
+    tags: ['semiconductors', 'aerospace', 'security', 'ai-ml'],
+    hasFullFeed: false,
+  },
+
+  // =========================================================================
+  // Energy, Nuclear, Petrochemical, Chemical, Materials, Civil & Space
+  // =========================================================================
+  {
+    name: 'Canary Media',
+    siteUrl: 'https://www.canarymedia.com/',
+    feedUrl: 'https://www.canarymedia.com/rss.rss',
+    region: 'US',
+    tags: ['renewable-energy', 'energy-storage-grid', 'polymers-carbon-hydrogen'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Utility Dive',
+    siteUrl: 'https://www.utilitydive.com/',
+    feedUrl: 'https://www.utilitydive.com/feeds/news/',
+    region: 'US',
+    tags: ['energy-storage-grid', 'nuclear-engineering', 'renewable-energy', 'datacenters-hosting'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'CleanTechnica',
+    siteUrl: 'https://cleantechnica.com/',
+    feedUrl: 'https://cleantechnica.com/feed/',
+    region: 'Global',
+    tags: ['renewable-energy', 'energy-storage-grid', 'material-science'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'NREL Energy Research',
+    siteUrl: 'https://www.nrel.gov/',
+    feedUrl: 'https://www.nrel.gov/news/press/press.xml',
+    region: 'US',
+    tags: ['renewable-energy', 'energy-storage-grid', 'chemical-engineering'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'World Nuclear News',
+    siteUrl: 'https://www.world-nuclear-news.org/',
+    feedUrl: 'https://www.world-nuclear-news.org/rss',
+    region: 'Global',
+    tags: ['nuclear-engineering', 'energy-storage-grid'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'OilPrice Energy & Petrochem',
+    siteUrl: 'https://oilprice.com/',
+    feedUrl: 'https://oilprice.com/rss/main',
+    region: 'Global',
+    tags: ['petrochemicals', 'energy-storage-grid', 'nuclear-engineering'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Chemical & Engineering News',
+    siteUrl: 'https://cen.acs.org/',
+    feedUrl: 'https://cen.acs.org/feeds/rss/latestnews.xml',
+    region: 'US',
+    tags: ['chemical-engineering', 'petrochemicals', 'polymers-carbon-hydrogen', 'biochemistry'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'ScienceDaily Chemistry',
+    siteUrl: 'https://www.sciencedaily.com/news/matter_energy/chemistry/',
+    feedUrl: 'https://www.sciencedaily.com/rss/matter_energy/chemistry.xml',
+    region: 'Global',
+    tags: ['chemical-engineering', 'polymers-carbon-hydrogen', 'material-science'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'ScienceDaily Materials',
+    siteUrl: 'https://www.sciencedaily.com/news/matter_energy/materials_science/',
+    feedUrl: 'https://www.sciencedaily.com/rss/matter_energy/materials_science.xml',
+    region: 'Global',
+    tags: ['material-science', 'metallurgy-alloys', 'semiconductors'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'ScienceDaily Engineering & Civil',
+    siteUrl: 'https://www.sciencedaily.com/news/matter_energy/engineering/',
+    feedUrl: 'https://www.sciencedaily.com/rss/matter_energy/engineering.xml',
+    region: 'Global',
+    tags: ['civil-structural', 'manufacturing-mech', 'robotics'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'IEEE Spectrum',
+    siteUrl: 'https://spectrum.ieee.org/',
+    feedUrl: 'https://spectrum.ieee.org/feeds/feed.rss',
+    region: 'Global',
+    tags: ['semiconductors', 'robotics', 'energy-storage-grid', 'aerospace', 'quantum-computing'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'NASA JPL News',
+    siteUrl: 'https://www.jpl.nasa.gov/news',
+    feedUrl: 'https://www.jpl.nasa.gov/feeds/news/',
+    region: 'US',
+    tags: ['astrophysics', 'aerospace', 'robotics'],
+    hasFullFeed: true,
+  },
+  {
+    name: 'NASA Breaking News',
+    siteUrl: 'https://www.nasa.gov/',
+    feedUrl: 'https://www.nasa.gov/rss/dyn/breaking_news.rss',
+    region: 'US',
+    tags: ['astrophysics', 'aerospace'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'SpaceNews',
+    siteUrl: 'https://spacenews.com/',
+    feedUrl: 'https://spacenews.com/feed/',
+    region: 'Global',
+    tags: ['aerospace', 'astrophysics', 'datacenters-hosting'],
+    hasFullFeed: false,
+  },
+
+  // =========================================================================
+  // Biotech, Biochemistry, CompBio, Food & Dairy Tech
+  // =========================================================================
+  {
+    name: 'FoodNavigator',
+    siteUrl: 'https://www.foodnavigator.com/',
+    feedUrl: 'https://www.foodnavigator.com/Info/FoodNavigator-RSS',
+    region: 'Global',
+    tags: ['food-dairy-tech', 'agritech', 'biochemistry'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'DairyReporter',
+    siteUrl: 'https://www.dairyreporter.com/',
+    feedUrl: 'https://www.dairyreporter.com/Info/DairyReporter-RSS',
+    region: 'Global',
+    tags: ['food-dairy-tech', 'biochemistry', 'chemical-engineering'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'ScienceDaily Food & Agri',
+    siteUrl: 'https://www.sciencedaily.com/news/plants_animals/food_and_agriculture/',
+    feedUrl: 'https://www.sciencedaily.com/rss/plants_animals/food_and_agriculture.xml',
+    region: 'Global',
+    tags: ['food-dairy-tech', 'agritech', 'bioengineering'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'ScienceDaily Biotechnology',
+    siteUrl: 'https://www.sciencedaily.com/news/plants_animals/biotechnology/',
+    feedUrl: 'https://www.sciencedaily.com/rss/plants_animals/biotechnology.xml',
+    region: 'Global',
+    tags: ['bioengineering', 'computational-biology'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'ScienceDaily Biochemistry',
+    siteUrl: 'https://www.sciencedaily.com/news/matter_energy/biochemistry/',
+    feedUrl: 'https://www.sciencedaily.com/rss/matter_energy/biochemistry.xml',
+    region: 'Global',
+    tags: ['biochemistry', 'computational-biology', 'bioengineering'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'MIT Technology Review',
+    siteUrl: 'https://www.technologyreview.com/',
+    feedUrl: 'https://www.technologyreview.com/feed/',
+    region: 'US',
+    tags: ['ai-ml', 'bioengineering', 'quantum-computing', 'renewable-energy'],
+    hasFullFeed: false,
+  },
+
+  // =========================================================================
+  // Quantum, Neuroscience, Psychology & Mathematics + arXiv
+  // =========================================================================
+  {
+    name: 'Quantum Computing Report',
+    siteUrl: 'https://quantumcomputingreport.com/',
+    feedUrl: 'https://quantumcomputingreport.com/feed/',
+    region: 'Global',
+    tags: ['quantum-computing', 'semiconductors'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Neuroscience News',
+    siteUrl: 'https://neurosciencenews.com/',
+    feedUrl: 'https://neurosciencenews.com/feed/',
+    region: 'Global',
+    tags: ['neuroscience', 'psychology-cognitive', 'ai-ml'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'PsyPost',
+    siteUrl: 'https://www.psypost.org/',
+    feedUrl: 'https://www.psypost.org/feed/',
+    region: 'Global',
+    tags: ['psychology-cognitive', 'neuroscience'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'ScienceDaily Mind & Brain',
+    siteUrl: 'https://www.sciencedaily.com/news/mind_brain/',
+    feedUrl: 'https://www.sciencedaily.com/rss/mind_brain.xml',
+    region: 'Global',
+    tags: ['neuroscience', 'psychology-cognitive'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'Quanta Magazine',
+    siteUrl: 'https://www.quantamagazine.org/',
+    feedUrl: 'https://www.quantamagazine.org/feed/',
+    region: 'Global',
+    tags: ['mathematics', 'quantum-computing', 'astrophysics', 'computational-biology'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'arXiv AI & ML (cs.LG)',
+    siteUrl: 'https://arxiv.org/list/cs.LG/recent',
+    feedUrl: 'https://rss.arxiv.org/rss/cs.LG',
+    region: 'Global',
+    tags: ['ai-ml', 'llm-inference', 'agentic-ai'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'arXiv RecSys & IR (cs.IR)',
+    siteUrl: 'https://arxiv.org/list/cs.IR/recent',
+    feedUrl: 'https://rss.arxiv.org/rss/cs.IR',
+    region: 'Global',
+    tags: ['recsys', 'search-retrieval', 'social-graph-algos'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'arXiv Distributed & HPC (cs.DC)',
+    siteUrl: 'https://arxiv.org/list/cs.DC/recent',
+    feedUrl: 'https://rss.arxiv.org/rss/cs.DC',
+    region: 'Global',
+    tags: ['system-design', 'supercomputing', 'hpc-gpu'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'arXiv Hardware Arch (cs.AR)',
+    siteUrl: 'https://arxiv.org/list/cs.AR/recent',
+    feedUrl: 'https://rss.arxiv.org/rss/cs.AR',
+    region: 'Global',
+    tags: ['semiconductors', 'vlsi-rtl', 'ai-accelerators', 'embedded-ai-chips'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'arXiv Quantum Physics (quant-ph)',
+    siteUrl: 'https://arxiv.org/list/quant-ph/recent',
+    feedUrl: 'https://rss.arxiv.org/rss/quant-ph',
+    region: 'Global',
+    tags: ['quantum-computing', 'mathematics'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'arXiv CompBio (q-bio)',
+    siteUrl: 'https://arxiv.org/list/q-bio/recent',
+    feedUrl: 'https://rss.arxiv.org/rss/q-bio',
+    region: 'Global',
+    tags: ['computational-biology', 'bioengineering', 'neuroscience'],
+    hasFullFeed: false,
+  },
+  {
+    name: 'arXiv Mathematics (math)',
+    siteUrl: 'https://arxiv.org/list/math/recent',
+    feedUrl: 'https://rss.arxiv.org/rss/math',
+    region: 'Global',
+    tags: ['mathematics'],
+    hasFullFeed: false,
+  },
 ];
 
 async function main() {
-  console.log('Seeding tags and verified live sources...');
+  console.log('Seeding 20-domain taxonomy & global verified sources...');
 
-  const tagsData = [
-    { slug: 'frontend', label: 'Frontend' },
-    { slug: 'backend', label: 'Backend' },
-    { slug: 'system-design', label: 'System Design' },
-    { slug: 'devops', label: 'DevOps & Infrastructure' },
-    { slug: 'react', label: 'React' },
-    { slug: 'ai-ml', label: 'AI & Machine Learning' },
-    { slug: 'mobile', label: 'Mobile Dev' },
-    { slug: 'security', label: 'Cybersecurity' },
-    { slug: 'databases', label: 'Databases & SQL' },
-    { slug: 'typescript', label: 'TypeScript' },
-    { slug: 'rust', label: 'Rust Programming' },
-    { slug: 'web3', label: 'Web3 & Blockchain' },
-    { slug: 'semiconductors', label: 'Semiconductors & Chip Design' },
-    { slug: 'nuclear-engineering', label: 'Nuclear Engineering & Physics' },
-    { slug: 'astrophysics', label: 'Astrophysics & Space Exploration' },
-    { slug: 'quantum-computing', label: 'Quantum Computing' },
-    { slug: 'bioengineering', label: 'Bioengineering & Genetics' },
-    { slug: 'aerospace', label: 'Aerospace Engineering' },
-    { slug: 'material-science', label: 'Material Science' },
-    { slug: 'renewable-energy', label: 'Renewable Energy & Grid' },
-    { slug: 'robotics', label: 'Robotics & Control Systems' },
-    { slug: 'chemical-engineering', label: 'Chemical Engineering' },
-    { slug: 'civil-structural', label: 'Civil & Structural Engineering' },
-  ];
-
-  const tags = await Promise.all(
-    tagsData.map((tag) =>
-      prisma.tag.upsert({
-        where: { slug: tag.slug },
-        update: { label: tag.label },
-        create: tag,
-      })
-    )
-  );
-  console.log(`Synced ${tags.length} tags.`);
-
-  // Clean up old stale mock posts so only real freshly ingested articles appear
-  const stalePosts = await prisma.post.findMany({
-    where: { url: { in: STALE_MOCK_POST_URLS } },
-    select: { id: true },
-  });
-  if (stalePosts.length > 0) {
-    const staleIds = stalePosts.map((p) => p.id);
-    await prisma.$transaction([
-      prisma.postTag.deleteMany({ where: { postId: { in: staleIds } } }),
-      prisma.like.deleteMany({ where: { postId: { in: staleIds } } }),
-      prisma.comment.deleteMany({ where: { postId: { in: staleIds } } }),
-      prisma.repost.deleteMany({ where: { postId: { in: staleIds } } }),
-      prisma.save.deleteMany({ where: { postId: { in: staleIds } } }),
-      prisma.readEvent.deleteMany({ where: { postId: { in: staleIds } } }),
-      prisma.post.deleteMany({ where: { id: { in: staleIds } } }),
-    ]);
-    console.log(`Removed ${stalePosts.length} stale mock posts.`);
+  // 1. Sync all taxonomy tags with pillar + domain metadata
+  const tagMap = new Map<string, string>();
+  for (const tag of TAXONOMY_TAGS) {
+    const upserted = await prisma.tag.upsert({
+      where: { slug: tag.slug },
+      update: {
+        label: tag.label,
+        pillar: tag.pillar,
+        domain: tag.domain,
+      },
+      create: {
+        slug: tag.slug,
+        label: tag.label,
+        pillar: tag.pillar,
+        domain: tag.domain,
+      },
+    });
+    tagMap.set(upserted.slug, upserted.id);
   }
+  console.log(`Synced ${tagMap.size} taxonomy sub-topics across 20 domains.`);
 
-  // Clean up broken placeholder sources that have no posts
+  // 2. Clean up broken empty sources
   const brokenSources = await prisma.source.findMany({
     where: { feedUrl: { in: BROKEN_FEED_URLS } },
     include: { _count: { select: { posts: true } } },
@@ -94,208 +670,11 @@ async function main() {
     }
   }
 
-  // Verified active engineering, AI, systems, semiconductor, space, nuclear & science RSS/Atom feeds
-  const sourcesData = [
-    {
-      name: 'Cloudflare Blog',
-      siteUrl: 'https://blog.cloudflare.com/',
-      feedUrl: 'https://blog.cloudflare.com/rss/',
-      tags: ['backend', 'devops', 'system-design', 'security'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Netflix TechBlog',
-      siteUrl: 'https://netflixtechblog.com/',
-      feedUrl: 'https://netflixtechblog.com/feed',
-      tags: ['backend', 'system-design', 'ai-ml'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'GitHub Engineering',
-      siteUrl: 'https://github.blog/engineering/',
-      feedUrl: 'https://github.blog/engineering/feed/',
-      tags: ['devops', 'backend', 'security', 'ai-ml'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Discord Blog',
-      siteUrl: 'https://discord.com/blog',
-      feedUrl: 'https://discord.com/blog/rss.xml',
-      tags: ['backend', 'system-design', 'rust'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Airbnb Engineering',
-      siteUrl: 'https://medium.com/airbnb-engineering',
-      feedUrl: 'https://medium.com/feed/airbnb-engineering',
-      tags: ['frontend', 'backend', 'ai-ml'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Slack Engineering',
-      siteUrl: 'https://slack.engineering/',
-      feedUrl: 'https://slack.engineering/feed/',
-      tags: ['backend', 'frontend', 'system-design'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Meta Engineering',
-      siteUrl: 'https://engineering.fb.com/',
-      feedUrl: 'https://engineering.fb.com/feed/',
-      tags: ['backend', 'system-design', 'ai-ml'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Vercel Blog',
-      siteUrl: 'https://vercel.com/blog',
-      feedUrl: 'https://vercel.com/atom',
-      tags: ['frontend', 'react', 'typescript', 'devops'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'Spotify Engineering',
-      siteUrl: 'https://engineering.atspotify.com/',
-      feedUrl: 'https://engineering.atspotify.com/feed/',
-      tags: ['backend', 'mobile', 'ai-ml'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Stripe Blog',
-      siteUrl: 'https://stripe.com/blog',
-      feedUrl: 'https://stripe.com/blog/feed.rss',
-      tags: ['backend', 'system-design', 'databases'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'Martin Fowler',
-      siteUrl: 'https://martinfowler.com/',
-      feedUrl: 'https://martinfowler.com/feed.atom',
-      tags: ['system-design', 'backend'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Overreacted',
-      siteUrl: 'https://overreacted.io/',
-      feedUrl: 'https://overreacted.io/rss.xml',
-      tags: ['frontend', 'react', 'typescript'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Rust Blog',
-      siteUrl: 'https://blog.rust-lang.org/',
-      feedUrl: 'https://blog.rust-lang.org/feed.xml',
-      tags: ['rust', 'backend', 'system-design'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Dropbox Tech',
-      siteUrl: 'https://dropbox.tech/',
-      feedUrl: 'https://dropbox.tech/feed',
-      tags: ['backend', 'system-design', 'databases'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Canva Engineering',
-      siteUrl: 'https://www.canva.dev/blog/engineering/',
-      feedUrl: 'https://www.canva.dev/blog/engineering/rss.xml',
-      tags: ['frontend', 'backend', 'system-design'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Pinterest Engineering',
-      siteUrl: 'https://medium.com/pinterest-engineering',
-      feedUrl: 'https://medium.com/feed/pinterest-engineering',
-      tags: ['ai-ml', 'backend', 'system-design'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Hugging Face Blog',
-      siteUrl: 'https://huggingface.co/blog',
-      feedUrl: 'https://huggingface.co/blog/feed.xml',
-      tags: ['ai-ml', 'backend', 'system-design'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'NVIDIA Developer Blog',
-      siteUrl: 'https://developer.nvidia.com/blog/',
-      feedUrl: 'https://developer.nvidia.com/blog/feed/',
-      tags: ['semiconductors', 'ai-ml', 'robotics'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'Semiconductor Engineering',
-      siteUrl: 'https://semiengineering.com/',
-      feedUrl: 'https://semiengineering.com/feed/',
-      tags: ['semiconductors', 'material-science', 'system-design'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'NASA JPL News',
-      siteUrl: 'https://www.jpl.nasa.gov/news',
-      feedUrl: 'https://www.jpl.nasa.gov/feeds/news/',
-      tags: ['astrophysics', 'aerospace', 'robotics'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'NASA News',
-      siteUrl: 'https://www.nasa.gov/',
-      feedUrl: 'https://www.nasa.gov/rss/dyn/breaking_news.rss',
-      tags: ['astrophysics', 'aerospace'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'CERN Courier',
-      siteUrl: 'https://cerncourier.com/',
-      feedUrl: 'https://cerncourier.com/feed/',
-      tags: ['nuclear-engineering', 'quantum-computing', 'material-science'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'MIT Technology Review',
-      siteUrl: 'https://www.technologyreview.com/',
-      feedUrl: 'https://www.technologyreview.com/feed/',
-      tags: ['quantum-computing', 'bioengineering', 'ai-ml', 'renewable-energy'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'Quanta Magazine',
-      siteUrl: 'https://www.quantamagazine.org/',
-      feedUrl: 'https://www.quantamagazine.org/feed/',
-      tags: ['quantum-computing', 'astrophysics', 'bioengineering', 'nuclear-engineering'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'IEEE Spectrum',
-      siteUrl: 'https://spectrum.ieee.org/',
-      feedUrl: 'https://spectrum.ieee.org/feeds/feed.rss',
-      tags: ['semiconductors', 'robotics', 'renewable-energy', 'aerospace', 'nuclear-engineering'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'Ars Technica',
-      siteUrl: 'https://arstechnica.com/',
-      feedUrl: 'https://feeds.arstechnica.com/arstechnica/index',
-      tags: ['semiconductors', 'aerospace', 'security', 'ai-ml'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'CleanTechnica',
-      siteUrl: 'https://cleantechnica.com/',
-      feedUrl: 'https://cleantechnica.com/feed/',
-      tags: ['renewable-energy', 'material-science', 'chemical-engineering'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'NREL Energy Research',
-      siteUrl: 'https://www.nrel.gov/',
-      feedUrl: 'https://www.nrel.gov/news/press/press.xml',
-      tags: ['renewable-energy', 'chemical-engineering', 'civil-structural'],
-      hasFullFeed: true,
-    },
-  ];
-
-  for (const src of sourcesData) {
-    const { tags: srcTags, ...srcData } = src;
+  // 3. Upsert all verified global sources with region & tags
+  for (const src of VERIFIED_SOURCES) {
+    const validTagIds = src.tags
+      .map((slug) => tagMap.get(slug))
+      .filter((id): id is string => Boolean(id));
 
     const existing = await prisma.source.findUnique({
       where: { feedUrl: src.feedUrl },
@@ -304,11 +683,13 @@ async function main() {
     if (!existing) {
       await prisma.source.create({
         data: {
-          ...srcData,
+          name: src.name,
+          siteUrl: src.siteUrl,
+          feedUrl: src.feedUrl,
+          region: src.region,
+          hasFullFeed: src.hasFullFeed,
           tags: {
-            create: srcTags.map((slug) => ({
-              tag: { connect: { slug } },
-            })),
+            create: validTagIds.map((tagId) => ({ tagId })),
           },
         },
       });
@@ -316,15 +697,20 @@ async function main() {
       await prisma.source.update({
         where: { id: existing.id },
         data: {
-          name: srcData.name,
-          siteUrl: srcData.siteUrl,
-          hasFullFeed: srcData.hasFullFeed,
+          name: src.name,
+          siteUrl: src.siteUrl,
+          region: src.region,
+          hasFullFeed: src.hasFullFeed,
         },
+      });
+      await prisma.sourceTag.createMany({
+        data: validTagIds.map((tagId) => ({ sourceId: existing.id, tagId })),
+        skipDuplicates: true,
       });
     }
   }
 
-  console.log(`Synced ${sourcesData.length} verified live sources.`);
+  console.log(`Synced ${VERIFIED_SOURCES.length} live-verified global sources.`);
   console.log('Seeding finished.');
 }
 

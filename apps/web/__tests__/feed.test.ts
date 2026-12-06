@@ -1,41 +1,52 @@
 import { describe, it, expect } from "vitest";
-import { rankPosts, computeRecencyScore } from "../src/lib/feed";
+import { rankPosts, computeRecencyScore, computeNextStreak } from "../src/lib/feed";
 import { parseFeedXml, extractImageFromXml } from "../src/lib/ingest";
-import type { Post, Tag, Source, PostTag } from "@repo/db";
+import type { Source } from "@repo/db";
 
-describe("Feed Ranking Algorithm", () => {
-  const mockSource: Source = {
-    id: "source-1",
-    name: "Tech Blog",
-    feedUrl: "http://example.com/feed",
-    siteUrl: "http://example.com",
+describe("Feed Ranking Algorithm & Career Resilience", () => {
+  const createMockSource = (id: string, name = "Tech Blog"): Source => ({
+    id,
+    name,
+    feedUrl: `http://example.com/${id}/feed`,
+    siteUrl: `http://example.com/${id}`,
+    region: "Global",
     hasFullFeed: false,
-  };
+  });
 
   const createMockPost = (
     id: string,
     publishedAt: Date,
-    tagSlugs: string[]
-  ): any => {
-    return {
-      id,
-      sourceId: "source-1",
-      title: `Post ${id}`,
-      url: `http://example.com/${id}`,
-      publishedAt,
-      excerpt: "Excerpt",
-      contentHtml: "<p>Content</p>",
-      imageUrl: null,
-      wordCount: 500,
-      createdAt: new Date(),
-      source: mockSource,
-      tags: tagSlugs.map((slug) => ({
-        postId: id,
-        tagId: `tag-${slug}`,
-        tag: { id: `tag-${slug}`, slug, label: slug.toUpperCase() },
-      })),
-    };
-  };
+    tagSlugs: string[],
+    sourceId = "source-1"
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ): any => ({
+    id,
+    sourceId,
+    title: `Post ${id}`,
+    url: `http://example.com/${id}`,
+    publishedAt,
+    excerpt: "Excerpt",
+    contentHtml: "<p>Content</p>",
+    imageUrl: null,
+    wordCount: 500,
+    termVector: null,
+    reflectionPrompt: null,
+    createdAt: new Date(),
+    source: createMockSource(sourceId),
+    tags: tagSlugs.map((slug) => ({
+      postId: id,
+      tagId: `tag-${slug}`,
+      weight: 1.0,
+      origin: "content",
+      tag: {
+        id: `tag-${slug}`,
+        slug,
+        label: slug.toUpperCase(),
+        pillar: "Computing, AI & Silicon",
+        domain: "AI, LLMs & Agentic Systems",
+      },
+    })),
+  });
 
   it("should rank posts with matching user interests higher", () => {
     const now = new Date();
@@ -48,6 +59,23 @@ describe("Feed Ranking Algorithm", () => {
     expect(ranked[0].score).toBeGreaterThan(ranked[1].score);
   });
 
+  it("should prioritize 'Want to Learn' topics above 'Core' topics", () => {
+    const now = new Date();
+    const corePost = createMockPost("core", now, ["agentic-ai"]);
+    const learningPost = createMockPost("learn", now, ["llm-inference"]);
+
+    const ranked = rankPosts(
+      [corePost, learningPost],
+      ["tag-agentic-ai", "tag-llm-inference"],
+      [],
+      [],
+      { learningTagIds: ["tag-llm-inference"] }
+    );
+
+    expect(ranked[0].id).toBe("learn");
+    expect(ranked[0].score).toBeGreaterThan(ranked[1].score);
+  });
+
   it("should apply recency decay (older posts ranked lower)", () => {
     const now = new Date();
     const threeHoursAgo = new Date(now.getTime() - 3 * 60 * 60 * 1000);
@@ -56,7 +84,6 @@ describe("Feed Ranking Algorithm", () => {
 
     const ranked = rankPosts([post1, post2], ["tag-react"], []);
 
-    // Post 2 is newer and should be ranked higher
     expect(ranked[0].id).toBe("2");
     expect(ranked[0].score).toBeGreaterThan(ranked[1].score);
   });
@@ -66,11 +93,25 @@ describe("Feed Ranking Algorithm", () => {
     const post1 = createMockPost("1", now, ["react"]);
     const post2 = createMockPost("2", now, ["react"]);
 
-    // Post 1 is read
     const ranked = rankPosts([post1, post2], ["tag-react"], ["1"]);
 
     expect(ranked[0].id).toBe("2");
     expect(ranked[0].score).toBeGreaterThan(ranked[1].score);
+  });
+
+  it("should cap single-source dominance in the top slots", () => {
+    const now = new Date();
+    const posts = [
+      createMockPost("a1", now, ["react"], "blog-a"),
+      createMockPost("a2", now, ["react"], "blog-a"),
+      createMockPost("a3", now, ["react"], "blog-a"),
+      createMockPost("a4", now, ["react"], "blog-a"),
+      createMockPost("b1", new Date(now.getTime() - 3600_000), ["react"], "blog-b"),
+    ];
+
+    const ranked = rankPosts(posts, ["tag-react"], []);
+    const firstThreeIds = ranked.slice(0, 3).map((p) => p.sourceId);
+    expect(firstThreeIds).toContain("blog-b");
   });
 
   it("should strongly favor fresh articles over stale 45-day-old posts", () => {
@@ -82,6 +123,18 @@ describe("Feed Ranking Algorithm", () => {
     expect(fresh).toBeGreaterThan(weekOld);
     expect(weekOld).toBeGreaterThan(stale);
     expect(stale).toBeLessThan(0);
+  });
+
+  it("should preserve streaks across weekends when Weekend Grace is enabled", () => {
+    // Friday Dec 4, 2026 -> Monday Dec 7, 2026
+    const friday = new Date(2026, 11, 4, 15, 0, 0);
+    const monday = new Date(2026, 11, 7, 9, 0, 0);
+    const wednesday = new Date(2026, 11, 2, 15, 0, 0);
+
+    expect(computeNextStreak(5, friday, monday, true)).toBe(6);
+    expect(computeNextStreak(5, friday, monday, false)).toBe(1);
+    // Missing Thu+Fri+Sat+Sun should still reset
+    expect(computeNextStreak(5, wednesday, monday, true)).toBe(1);
   });
 });
 

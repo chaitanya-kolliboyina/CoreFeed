@@ -4,87 +4,79 @@ import { useState, useRef, MouseEvent } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Atom,
   BookOpen,
-  Bookmark,
-  Cpu,
-  Dna,
+  Brain,
+  Compass,
   Flame,
-  Orbit,
-  Rss,
-  Smartphone,
+  GitBranch,
+  Globe2,
+  GraduationCap,
+  Layers,
+  MessageSquareText,
   Sparkles,
   Terminal,
 } from "lucide-react";
+import { DOMAINS, PILLARS, TAXONOMY_TAGS } from "@repo/db/taxonomy";
 
-const FEATURES = [
+const PILLAR_HIGHLIGHTS = [
   {
-    icon: Rss,
-    title: "25+ Verified Tech & Research Feeds",
+    icon: GitBranch,
+    title: "Attention-Style Learning Flow",
     description:
-      "Follow engineering blogs from Cloudflare, Netflix, Stripe, GitHub, NASA JPL, CERN, Quanta, and IEEE Spectrum in one stream.",
+      "TF-IDF article-to-article attention links continuation reads and cross-domain bridges inside the reader so you master concepts without distraction.",
+  },
+  {
+    icon: MessageSquareText,
+    title: "Active Learning & Insight Threads",
+    description:
+      "Passive clicks earn minimal XP. Analyzing trade-offs, asking questions, and answering fellow engineers builds real Domain Mastery.",
+  },
+  {
+    icon: GraduationCap,
+    title: "Core Industry + Career Resilience",
+    description:
+      "Separate what you already work on from the new fields you want to learn next — giving your growth skills higher priority in your feed.",
   },
   {
     icon: BookOpen,
-    title: "Distraction-Free In-App Reader",
+    title: "Finite Daily Briefings & PWA",
     description:
-      "Preview cleaned articles and discuss takeaways in a slide-over reader drawer without drowning in dozens of browser tabs.",
-  },
-  {
-    icon: Bookmark,
-    title: "Custom Bookmark Collections",
-    description:
-      "Save important deep dives into your own topic folders like Architecture, AI, or Semiconductors for quick recall later.",
-  },
-  {
-    icon: Smartphone,
-    title: "Installable Mobile PWA & Streaks",
-    description:
-      "Install CoreFeed straight to your Android home screen and build daily reading momentum with XP, levels, and streaks.",
+      "Designed to make you sharper, not addicted. Hit your daily learning goal, read on Android PWA, and keep healthy weekend-grace streaks.",
   },
 ];
 
-const DISCIPLINES = [
+const GLOBAL_REGIONS = [
   {
-    icon: Cpu,
-    title: "Semiconductors & Systems",
-    description:
-      "Lithography breakthroughs, silicon photonics, distributed storage, and kernel engineering.",
+    region: "India",
+    examples: "Zerodha Tech · Razorpay Eng · Postman · Analytics India",
   },
   {
-    icon: Orbit,
-    title: "Astrophysics & Aerospace",
-    description:
-      "Deep-space telemetry, propulsion architecture, orbital robotics, and mission logs.",
+    region: "China & Asia",
+    examples: "Qwen (Alibaba) · DeepSeek · Moonshot Kimi · Mercari · LINE",
   },
   {
-    icon: Atom,
-    title: "Nuclear & Quantum Science",
-    description:
-      "Fusion confinement, reactor materials, quantum error correction, and particle physics.",
+    region: "Europe",
+    examples: "CERN Courier · Arm · Spotify · Zalando · Hugging Face · RSC · Nature Biotech",
   },
   {
-    icon: Dna,
-    title: "Bioengineering & AI",
-    description:
-      "Programmable biology, foundation model scaling, inference systems, and protein design.",
+    region: "US & World Research",
+    examples: "Cloudflare · Netflix · Meta · NVIDIA · SemiWiki · NASA · Quanta · IEEE · arXiv",
   },
 ];
 
 export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [transformStyle, setTransformStyle] = useState("");
+  const [activePillar, setActivePillar] = useState<string>(PILLARS[0]);
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
     const card = cardRef.current;
     if (!card) return;
-
     const rect = card.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-
-    const rotateX = (y / rect.height - 0.5) * -14;
-    const rotateY = (x / rect.width - 0.5) * 14;
+    const rotateX = (y / rect.height - 0.5) * -12;
+    const rotateY = (x / rect.width - 0.5) * 12;
 
     setTransformStyle(
       `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.015, 1.015, 1.015)`
@@ -95,9 +87,11 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
     setTransformStyle("perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)");
   };
 
+  const pillarDomains = DOMAINS.filter((d) => d.pillar === activePillar);
+
   return (
     <div className="flex flex-col min-h-screen bg-[#0B0E14] text-slate-100">
-      {/* Navigation Header */}
+      {/* Header */}
       <header className="border-b border-[#1E2430] bg-[#0B0E14]/90 backdrop-blur-md px-6 py-3.5 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
@@ -111,16 +105,22 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
 
           <div className="flex items-center gap-3">
             <a
-              href="#features"
+              href="#domains"
               className="hidden sm:inline-block text-xs font-medium text-slate-400 hover:text-white px-3 py-2 transition-colors"
             >
-              Features
+              20 Domains
             </a>
             <a
-              href="#disciplines"
+              href="#philosophy"
               className="hidden sm:inline-block text-xs font-medium text-slate-400 hover:text-white px-3 py-2 transition-colors"
             >
-              Topics
+              How It Works
+            </a>
+            <a
+              href="#global"
+              className="hidden md:inline-block text-xs font-medium text-slate-400 hover:text-white px-3 py-2 transition-colors"
+            >
+              Global Sources
             </a>
             {isLoggedIn ? (
               <Link
@@ -148,19 +148,19 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
         <div className="flex flex-col gap-6 text-center lg:text-left">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 self-center lg:self-start bg-indigo-500/10 px-3.5 py-1.5 rounded-full border border-indigo-500/20">
             <Sparkles className="w-3.5 h-3.5" />
-            High-Signal Engineering &amp; Deep-Tech Feed
+            Built for AI-Era Career Resilience
           </span>
 
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-[1.1] tracking-tight text-white">
-            The daily reader for{" "}
-            <span className="bg-gradient-to-r from-indigo-400 via-sky-400 to-indigo-300 bg-clip-text text-transparent">
-              engineers &amp; researchers
-            </span>
-            .
+          <h1 className="text-4xl md:text-5xl lg:text-[54px] font-bold leading-[1.1] tracking-tight text-white">
+            Stay sharp in your field.{" "}
+            <span className="bg-gradient-to-r from-indigo-400 via-sky-400 to-emerald-300 bg-clip-text text-transparent">
+              Master new disciplines
+            </span>{" "}
+            for the AI era.
           </h1>
 
-          <p className="text-sm md:text-base text-slate-400 max-w-lg leading-relaxed mx-auto lg:mx-0">
-            Follow top engineering blogs, semiconductor updates, AI breakthroughs, and deep-science journals — freshly synced every two hours with zero social noise.
+          <p className="text-sm md:text-base text-slate-400 max-w-xl leading-relaxed mx-auto lg:mx-0">
+            CoreFeed brings together 70+ global engineering blogs and scientific journals across 20 independent domains — from VLSI, RecSys, HPC, and LLMs to Energy, Petrochemicals, Dairy &amp; Food Tech, Biotech, Neuroscience, and Mathematics — with active learning algorithms that help you think, not doomscroll.
           </p>
 
           <div className="flex flex-wrap gap-3 justify-center lg:justify-start mt-1">
@@ -177,20 +177,20 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
                 href="/login"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm text-white transition-all shadow-lg shadow-indigo-600/20"
               >
-                Get Started Free
+                Start Learning Free
                 <ArrowRight className="w-4 h-4" />
               </Link>
             )}
             <a
-              href="#features"
+              href="#domains"
               className="px-6 py-3 rounded-xl border border-[#1E2430] bg-[#12161F] hover:border-slate-600 font-semibold text-sm text-slate-300 hover:text-white transition-colors"
             >
-              Explore Features
+              Explore 20 Domains
             </a>
           </div>
         </div>
 
-        {/* Interactive 3D Perspective Feed Preview */}
+        {/* Interactive 3D Perspective Product Preview */}
         <div className="flex items-center justify-center">
           <div
             ref={cardRef}
@@ -201,96 +201,123 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
           >
             <div className="flex items-center justify-between border-b border-[#1E2430] pb-3.5 mb-4">
               <div className="flex items-center gap-2">
-                <Terminal className="w-4 h-4 text-indigo-400" />
-                <span className="text-xs font-semibold text-slate-200">For You</span>
+                <Compass className="w-4 h-4 text-indigo-400" />
+                <span className="text-xs font-semibold text-slate-200">Daily Briefing · 2 / 3 Goal</span>
               </div>
               <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-400 bg-[#0B0E14] border border-[#1E2430] px-2.5 py-0.5 rounded-full">
                 <Flame className="w-3 h-3" />
-                12d streak
+                Weekend Grace
               </div>
             </div>
 
             <div className="flex flex-col gap-3">
-              <div className="bg-[#0B0E14] border border-[#1E2430] p-4 rounded-xl flex flex-col gap-2">
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span className="font-semibold text-indigo-300">Cloudflare Blog</span>
-                  <span>2h ago · 6m read</span>
+              {/* Cross-domain bridge card */}
+              <div className="bg-[#0B0E14] border border-indigo-500/30 p-4 rounded-xl flex flex-col gap-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-indigo-300">Cross-Domain Bridge</span>
+                  <span className="text-emerald-400 font-medium">Learning Goal</span>
                 </div>
                 <h4 className="text-sm font-semibold text-white leading-snug">
-                  Scaling Zero-Copy Packet Processing Across Global Edge PoPs
+                  Hosting Agentic LLM Loops on Low-Power On-Chip NPUs &amp; Orbital Edge Nodes
                 </h4>
-                <div className="flex gap-1.5 pt-1">
-                  <span className="bg-[#12161F] border border-[#1E2430] text-slate-400 text-[10px] px-2 py-0.5 rounded-md">
-                    #System Design
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <span className="bg-[#12161F] border border-[#1E2430] text-slate-300 text-[10px] px-2 py-0.5 rounded-md">
+                    AI Inference
                   </span>
-                  <span className="bg-[#12161F] border border-[#1E2430] text-slate-400 text-[10px] px-2 py-0.5 rounded-md">
-                    #Backend
+                  <span className="bg-[#12161F] border border-[#1E2430] text-slate-300 text-[10px] px-2 py-0.5 rounded-md">
+                    VLSI &amp; Silicon
+                  </span>
+                  <span className="bg-[#12161F] border border-[#1E2430] text-slate-300 text-[10px] px-2 py-0.5 rounded-md">
+                    Aerospace
                   </span>
                 </div>
               </div>
 
+              {/* Active Insight Thread preview */}
               <div className="bg-[#0B0E14] border border-[#1E2430] p-4 rounded-xl flex flex-col gap-2">
                 <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span className="font-semibold text-sky-300">IEEE Spectrum</span>
-                  <span>5h ago · 4m read</span>
-                </div>
-                <h4 className="text-sm font-semibold text-white leading-snug">
-                  Co-Packaged Silicon Photonics Breaks the Copper Interconnect Wall
-                </h4>
-                <div className="flex gap-1.5 pt-1">
-                  <span className="bg-[#12161F] border border-[#1E2430] text-slate-400 text-[10px] px-2 py-0.5 rounded-md">
-                    #Semiconductors
+                  <span className="inline-flex items-center gap-1 font-semibold text-sky-300">
+                    <Brain className="w-3 h-3" /> Active Synthesis Thread
                   </span>
+                  <span className="text-indigo-300 font-semibold">+25 Mastery XP</span>
                 </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  &ldquo;Key takeaway: KV-cache quantization cut our agent serving memory by 48% without hurting tool-calling accuracy...&rdquo;
+                </p>
               </div>
 
-              <div className="bg-[#0B0E14]/70 border border-[#1E2430]/70 p-4 rounded-xl flex flex-col gap-1.5 opacity-75">
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span className="font-semibold text-slate-300">NASA JPL News</span>
-                  <span>8h ago · 5m read</span>
-                </div>
-                <h4 className="text-sm font-semibold text-slate-200 leading-snug">
-                  Autonomous Navigation Updates for Deep-Space Exploration Probes
-                </h4>
+              {/* Global source preview */}
+              <div className="bg-[#0B0E14]/80 border border-[#1E2430]/80 p-3.5 rounded-xl flex items-center justify-between text-[11px] text-slate-400">
+                <span>Next in Attention Flow:</span>
+                <span className="text-indigo-300 font-medium">vLLM Serving &amp; Grid Power →</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Product Features Section */}
+      {/* Interactive 4-Pillar / 20-Domain Explorer */}
       <section
-        id="features"
+        id="domains"
         className="border-t border-b border-[#1E2430] bg-[#12161F]/40 py-16 md:py-24"
       >
-        <div className="max-w-7xl mx-auto px-6 space-y-12">
-          <div className="max-w-2xl">
-            <span className="text-xs font-semibold text-indigo-400 uppercase tracking-wider">
-              Why CoreFeed
-            </span>
-            <h2 className="text-2xl md:text-3xl font-bold text-white mt-1.5">
-              Built for focused technical reading
-            </h2>
-            <p className="text-sm text-slate-400 mt-2">
-              Skip algorithmic outrage and clickbait. Read directly from primary engineering teams and research labs.
-            </p>
+        <div className="max-w-7xl mx-auto px-6 space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 uppercase tracking-wider">
+                <Layers className="w-3.5 h-3.5" />
+                20 Independent Domains · {TAXONOMY_TAGS.length} Sub-Topics
+              </span>
+              <h2 className="text-2xl md:text-3xl font-bold text-white mt-1.5">
+                Every major engineering &amp; scientific discipline, unbundled
+              </h2>
+              <p className="text-sm text-slate-400 mt-2">
+                Articles are automatically multi-tagged across interrelated domains so breakthroughs in silicon, AI, energy, petrochemicals, biotech, dairy/food tech, neuroscience, and math connect seamlessly.
+              </p>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {FEATURES.map((feature) => {
-              const Icon = feature.icon;
+          {/* 4 Macro-Pillar Selector Tabs */}
+          <div className="flex flex-wrap gap-2">
+            {PILLARS.map((pillar) => (
+              <button
+                key={pillar}
+                type="button"
+                onClick={() => setActivePillar(pillar)}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                  activePillar === pillar
+                    ? "bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-600/15"
+                    : "bg-[#12161F] border-[#1E2430] text-slate-300 hover:border-slate-600 hover:text-white"
+                }`}
+              >
+                {pillar}
+              </button>
+            ))}
+          </div>
+
+          {/* Domain Cards inside Selected Pillar */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {pillarDomains.map((domain) => {
+              const subTopics = TAXONOMY_TAGS.filter((t) => t.domain === domain.name);
               return (
                 <div
-                  key={feature.title}
-                  className="bg-[#12161F] border border-[#1E2430] rounded-2xl p-5 flex flex-col gap-3 hover:border-slate-600/80 transition-colors"
+                  key={domain.name}
+                  className="bg-[#12161F] border border-[#1E2430] rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-indigo-500/40 transition-colors"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
-                    <Icon className="w-4 h-4 text-indigo-400" />
+                  <div className="space-y-1.5">
+                    <h3 className="text-sm font-bold text-white">{domain.name}</h3>
+                    <p className="text-xs text-slate-400 leading-relaxed">{domain.tagline}</p>
                   </div>
-                  <h3 className="text-sm font-semibold text-white">{feature.title}</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    {feature.description}
-                  </p>
+                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[#1E2430]/70">
+                    {subTopics.map((tag) => (
+                      <span
+                        key={tag.slug}
+                        className="text-[10px] font-medium text-slate-300 bg-[#0B0E14] border border-[#1E2430] px-2 py-0.5 rounded-md"
+                      >
+                        {tag.label}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               );
             })}
@@ -298,29 +325,29 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
         </div>
       </section>
 
-      {/* Disciplines Showcase */}
-      <section id="disciplines" className="max-w-7xl mx-auto px-6 py-16 md:py-24 space-y-10">
-        <div className="text-center max-w-xl mx-auto">
+      {/* Active Learning & Anti-Doomscroll Philosophy */}
+      <section id="philosophy" className="max-w-7xl mx-auto px-6 py-16 md:py-24 space-y-10">
+        <div className="max-w-2xl">
           <span className="text-xs font-semibold text-indigo-400 uppercase tracking-wider">
-            Broad Disciplines
+            Helpful Algorithms, Zero Addiction
           </span>
           <h2 className="text-2xl md:text-3xl font-bold text-white mt-1.5">
-            Beyond mainstream web dev
+            Designed to make you genuinely smarter
           </h2>
           <p className="text-sm text-slate-400 mt-2">
-            Customize your feed across software architecture and hard-science engineering domains.
+            Social feeds optimize for outrage and time wasted. CoreFeed optimizes for depth, continuation flow, and active synthesis across your career goals.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {DISCIPLINES.map((item) => {
+          {PILLAR_HIGHLIGHTS.map((item) => {
             const Icon = item.icon;
             return (
               <div
                 key={item.title}
-                className="bg-[#12161F] border border-[#1E2430] rounded-2xl p-5 flex flex-col gap-3 hover:border-indigo-500/40 transition-colors"
+                className="bg-[#12161F] border border-[#1E2430] rounded-2xl p-5 flex flex-col gap-3 hover:border-slate-600/80 transition-colors"
               >
-                <div className="w-9 h-9 rounded-xl bg-[#0B0E14] border border-[#1E2430] flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
                   <Icon className="w-4 h-4 text-indigo-400" />
                 </div>
                 <h3 className="text-sm font-semibold text-white">{item.title}</h3>
@@ -331,9 +358,46 @@ export default function LandingView({ isLoggedIn }: { isLoggedIn: boolean }) {
         </div>
       </section>
 
+      {/* Global Sources Section */}
+      <section
+        id="global"
+        className="border-t border-[#1E2430] bg-[#12161F]/40 py-16 px-6"
+      >
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 uppercase tracking-wider">
+                <Globe2 className="w-3.5 h-3.5" />
+                Truly Global Innovation
+              </span>
+              <h2 className="text-2xl font-bold text-white mt-1.5">
+                Beyond US Big Tech — innovation from every continent
+              </h2>
+            </div>
+            <p className="text-xs text-slate-400 max-w-md">
+              Includes verified feeds across India, China &amp; East Asia, Europe, US, and global journals — plus you can submit any RSS/Atom blog worldwide directly inside the app.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {GLOBAL_REGIONS.map((item) => (
+              <div
+                key={item.region}
+                className="bg-[#12161F] border border-[#1E2430] rounded-2xl p-4 space-y-2"
+              >
+                <p className="text-xs font-bold text-indigo-300 uppercase tracking-wider">
+                  {item.region}
+                </p>
+                <p className="text-xs text-slate-300 leading-relaxed">{item.examples}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Footer */}
       <footer className="border-t border-[#1E2430] py-8 px-6 text-center text-xs text-slate-500 mt-auto">
-        <p>© 2026 CoreFeed. Curated engineering &amp; deep-tech reader.</p>
+        <p>© 2026 CoreFeed. Global cross-disciplinary learning platform for engineers &amp; builders.</p>
       </footer>
     </div>
   );
