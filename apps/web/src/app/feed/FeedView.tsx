@@ -9,24 +9,30 @@ import {
   CheckCircle2,
   Clock,
   Compass,
+  ExternalLink,
+  EyeOff,
   Flame,
   Globe2,
   GraduationCap,
+  Highlighter,
   Layers,
   LayoutGrid,
   List,
   LogOut,
   Menu,
   MessageSquareText,
+  Pin,
   Plus,
   RefreshCw,
   Search,
   Settings,
+  Shuffle,
   SlidersHorizontal,
   Sparkles,
   Sun,
   Terminal,
   ThumbsUp,
+  Trash2,
   Trophy,
   X,
 } from "lucide-react";
@@ -37,7 +43,10 @@ import ChannelDirectoryModal from "@/components/feed/ChannelDirectoryModal";
 import {
   BookmarkFolder,
   CompanySource,
+  CustomFeedItem,
+  FeedSort,
   FeedTab,
+  HighlightItem,
   InsightThreadItem,
   LayoutMode,
   LeaderboardUser,
@@ -56,6 +65,8 @@ interface FeedViewProps {
   initialNextCursor?: number | null;
   initialTodayReads?: number;
   initialLatestPostAt?: string | null;
+  initialTab?: FeedTab;
+  initialSearch?: string;
 }
 
 export default function FeedView({
@@ -64,6 +75,8 @@ export default function FeedView({
   initialNextCursor = null,
   initialTodayReads = 0,
   initialLatestPostAt = null,
+  initialTab = "for-you",
+  initialSearch = "",
 }: FeedViewProps) {
   const [user, setUser] = useState<UserStats>(initialUser);
   const [posts, setPosts] = useState<PostItem[]>(initialPosts);
@@ -75,20 +88,32 @@ export default function FeedView({
   const [dailyGoal, setDailyGoal] = useState(initialUser.dailyGoal || 3);
 
   // Navigation & layout
-  const [activeTab, setActiveTab] = useState<FeedTab>("for-you");
+  const [activeTab, setActiveTab] = useState<FeedTab>(initialTab);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(
     initialUser.layoutDensity === "compact" ? "list" : "grid"
   );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  // Filters & search
-  const [searchInput, setSearchInput] = useState("");
-  const [activeSearch, setActiveSearch] = useState("");
+  // Filters, sorting & search
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [activeSearch, setActiveSearch] = useState(initialSearch);
   const [selectedSource, setSelectedSource] = useState<CompanySource | null>(null);
   const [selectedDomain, setSelectedDomain] = useState<string>("");
   const [selectedRegion, setSelectedRegion] = useState<string>("All");
   const [selectedFolder, setSelectedFolder] = useState<string>("");
   const [bookmarkFolders, setBookmarkFolders] = useState<BookmarkFolder[]>([]);
+  const [feedSort, setFeedSort] = useState<FeedSort>("smart");
+  const [shuffleSeed, setShuffleSeed] = useState<number>(1);
+  const [hideRead, setHideRead] = useState<boolean>(false);
+  const [totalMatches, setTotalMatches] = useState<number>(initialPosts.length);
+
+  // Custom Feeds & Engineering Notebook Highlights
+  const [customFeeds, setCustomFeeds] = useState<CustomFeedItem[]>([]);
+  const [showSaveFeedInput, setShowSaveFeedInput] = useState(false);
+  const [customFeedName, setCustomFeedName] = useState("");
+  const [savingCustomFeed, setSavingCustomFeed] = useState(false);
+  const [highlights, setHighlights] = useState<HighlightItem[]>([]);
+  const [highlightsLoading, setHighlightsLoading] = useState(false);
 
   // Sources & suggestions
   const [allSources, setAllSources] = useState<CompanySource[]>([]);
@@ -122,13 +147,24 @@ export default function FeedView({
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const feedCacheRef = useRef<
-    Map<string, { posts: PostItem[]; nextCursor: number | null }>
+    Map<string, { posts: PostItem[]; nextCursor: number | null; totalCount: number }>
   >(
     initialPosts.length > 0
-      ? new Map([["for-you||||All|", { posts: initialPosts, nextCursor: initialNextCursor }]])
+      ? new Map([
+          [
+            "for-you||||All||smart|1|false",
+            {
+              posts: initialPosts,
+              nextCursor: initialNextCursor,
+              totalCount: initialPosts.length,
+            },
+          ],
+        ])
       : new Map()
   );
-  const isFirstHydrationRef = useRef(initialPosts.length > 0);
+  const isFirstHydrationRef = useRef(
+    initialPosts.length > 0 && initialTab === "for-you" && !initialSearch
+  );
   const [prefetchedContent, setPrefetchedContent] = useState<Record<string, string | null>>({});
   const prefetchingIdsRef = useRef<Set<string>>(new Set());
 
@@ -209,12 +245,14 @@ export default function FeedView({
 
   const fetchCompanyData = useCallback(async () => {
     try {
-      const [sourcesRes, suggestionsRes] = await Promise.all([
+      const [sourcesRes, suggestionsRes, customFeedsRes] = await Promise.all([
         fetch("/api/sources"),
         fetch("/api/sources/suggestions"),
+        fetch("/api/custom-feeds"),
       ]);
       if (sourcesRes.ok) setAllSources(await sourcesRes.json());
       if (suggestionsRes.ok) setSuggestions(await suggestionsRes.json());
+      if (customFeedsRes.ok) setCustomFeeds(await customFeedsRes.json());
     } catch (err) {
       console.error("Failed to fetch sources:", err);
     }
@@ -231,12 +269,40 @@ export default function FeedView({
       region: string;
       folder: string;
       kindFilter: string;
+      sort: FeedSort;
+      seed: number;
+      hideRead: boolean;
     }) => {
+      if (opts.tab === "notebook") {
+        setHighlightsLoading(true);
+        try {
+          const qs = opts.search ? `?search=${encodeURIComponent(opts.search)}` : "";
+          const res = await fetch(`/api/highlights${qs}`);
+          if (res.ok) {
+            const data: HighlightItem[] = await res.json();
+            setHighlights(data);
+            setTotalMatches(data.length);
+          }
+        } finally {
+          setHighlightsLoading(false);
+          setLoading(false);
+        }
+        return;
+      }
+
       if (opts.tab === "leaderboard") {
         setLeaderboardLoading(true);
         try {
           const res = await fetch("/api/leaderboard");
-          if (res.ok) setLeaderboard(await res.json());
+          if (res.ok) {
+            const data: LeaderboardUser[] = await res.json();
+            const q = opts.search.trim().toLowerCase();
+            const filtered = q
+              ? data.filter((u) => (u.name || "Developer").toLowerCase().includes(q))
+              : data;
+            setLeaderboard(filtered);
+            setTotalMatches(filtered.length);
+          }
         } finally {
           setLeaderboardLoading(false);
           setLoading(false);
@@ -247,9 +313,16 @@ export default function FeedView({
       if (opts.tab === "discussions") {
         setDiscussionsLoading(true);
         try {
-          const qs = opts.kindFilter ? `?kind=${encodeURIComponent(opts.kindFilter)}` : "";
+          const params = new URLSearchParams();
+          if (opts.kindFilter) params.set("kind", opts.kindFilter);
+          if (opts.search) params.set("search", opts.search);
+          const qs = params.toString() ? `?${params.toString()}` : "";
           const res = await fetch(`/api/threads${qs}`);
-          if (res.ok) setDiscussions(await res.json());
+          if (res.ok) {
+            const data: InsightThreadItem[] = await res.json();
+            setDiscussions(data);
+            setTotalMatches(data.length);
+          }
         } finally {
           setDiscussionsLoading(false);
           setLoading(false);
@@ -263,15 +336,22 @@ export default function FeedView({
           const res = await fetch("/api/history");
           if (res.ok) {
             const data: PostItem[] = await res.json();
-            const q = opts.search.trim().toLowerCase();
-            const filtered = q
-              ? data.filter(
-                  (p) =>
-                    p.title.toLowerCase().includes(q) ||
-                    p.source.name.toLowerCase().includes(q)
-                )
-              : data;
+            const tokens = opts.search
+              .trim()
+              .toLowerCase()
+              .split(/\s+/)
+              .filter(Boolean);
+            const filtered =
+              tokens.length > 0
+                ? data.filter((p) => {
+                    const hay = `${p.title} ${p.excerpt || ""} ${p.source.name} ${p.tags
+                      .map((t) => `${t.label} ${t.domain}`)
+                      .join(" ")}`.toLowerCase();
+                    return tokens.every((tok) => hay.includes(tok));
+                  })
+                : data;
             setPosts(filtered);
+            setTotalMatches(filtered.length);
             setCursor(null);
           }
         } finally {
@@ -280,6 +360,8 @@ export default function FeedView({
         return;
       }
 
+      const cacheKey = `${opts.tab}|${opts.search}|${opts.sourceId}|${opts.domain}|${opts.region}|${opts.folder}|${opts.sort}|${opts.seed}|${opts.hideRead}`;
+
       if (opts.append) {
         setLoadingMore(true);
       } else {
@@ -287,12 +369,12 @@ export default function FeedView({
         abortRef.current?.abort();
         abortRef.current = new AbortController();
 
-        const cacheKey = `${opts.tab}|${opts.search}|${opts.sourceId}|${opts.domain}|${opts.region}|${opts.folder}`;
         const cached = feedCacheRef.current.get(cacheKey);
         if (cached) {
           // Paint cached tab instantly (0ms) while silently revalidating in background
           setPosts(cached.posts);
           setCursor(cached.nextCursor);
+          setTotalMatches(cached.totalCount);
           setLoading(false);
         } else {
           setLoading(true);
@@ -304,7 +386,10 @@ export default function FeedView({
           tab: opts.tab,
           cursor: String(opts.cursorVal),
           limit: "18",
+          sort: opts.sort,
+          seed: String(opts.seed),
         });
+        if (opts.hideRead) params.set("hideRead", "true");
         if (opts.search) params.set("search", opts.search);
         if (opts.sourceId) params.set("sourceId", opts.sourceId);
         if (opts.domain) params.set("domain", opts.domain);
@@ -316,16 +401,18 @@ export default function FeedView({
         });
         if (res.ok) {
           const data = await res.json();
+          const count = typeof data.totalCount === "number" ? data.totalCount : data.posts.length;
           if (opts.append) {
             setPosts((prev) => [...prev, ...data.posts]);
           } else {
             setPosts(data.posts);
-            const cacheKey = `${opts.tab}|${opts.search}|${opts.sourceId}|${opts.domain}|${opts.region}|${opts.folder}`;
             feedCacheRef.current.set(cacheKey, {
               posts: data.posts,
               nextCursor: data.nextCursor,
+              totalCount: count,
             });
           }
+          setTotalMatches(count);
           setCursor(data.nextCursor);
           if (data.bookmarkFolders) setBookmarkFolders(data.bookmarkFolders);
           if (data.latestPostAt) setLatestPostAt(data.latestPostAt);
@@ -358,7 +445,10 @@ export default function FeedView({
       !selectedSource &&
       !selectedDomain &&
       selectedRegion === "All" &&
-      !selectedFolder
+      !selectedFolder &&
+      feedSort === "smart" &&
+      shuffleSeed === 1 &&
+      !hideRead
     ) {
       isFirstHydrationRef.current = false;
       return;
@@ -375,6 +465,9 @@ export default function FeedView({
       region: selectedRegion,
       folder: selectedFolder,
       kindFilter: discussionKind,
+      sort: feedSort,
+      seed: shuffleSeed,
+      hideRead,
     });
   }, [
     activeTab,
@@ -384,6 +477,9 @@ export default function FeedView({
     selectedRegion,
     selectedFolder,
     discussionKind,
+    feedSort,
+    shuffleSeed,
+    hideRead,
     fetchFeed,
   ]);
 
@@ -391,7 +487,13 @@ export default function FeedView({
   useEffect(() => {
     const sentinel = loadMoreRef.current;
     if (!sentinel || cursor === null || loading || loadingMore) return;
-    if (activeTab === "history" || activeTab === "briefing" || activeTab === "leaderboard" || activeTab === "discussions") {
+    if (
+      activeTab === "history" ||
+      activeTab === "briefing" ||
+      activeTab === "leaderboard" ||
+      activeTab === "discussions" ||
+      activeTab === "notebook"
+    ) {
       return;
     }
 
@@ -408,6 +510,9 @@ export default function FeedView({
             region: selectedRegion,
             folder: selectedFolder,
             kindFilter: discussionKind,
+            sort: feedSort,
+            seed: shuffleSeed,
+            hideRead,
           });
         }
       },
@@ -427,45 +532,65 @@ export default function FeedView({
     selectedRegion,
     selectedFolder,
     discussionKind,
+    feedSort,
+    shuffleSeed,
+    hideRead,
     fetchFeed,
   ]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setActiveSearch(searchInput.trim()), 300);
+    const timer = setTimeout(() => setActiveSearch(searchInput.trim()), 280);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
   const showToast = (msg: string) => {
     setSyncNotice(msg);
-    setTimeout(() => setSyncNotice(null), 4000);
+    setTimeout(() => setSyncNotice(null), 4500);
   };
 
   const handleSyncFeeds = async () => {
     if (syncing) return;
     setSyncing(true);
     try {
-      const res = await fetch("/api/ingest", { method: "POST" });
+      const res = await fetch("/api/ingest?force=true", { method: "POST" });
       if (res.ok) {
         const data = await res.json();
-        if (data.cached) {
-          showToast("Already synced recently");
-        } else if (data.postsCreated > 0) {
+        // Always clear stale client cache so fresh articles or rotated unread picks render immediately
+        feedCacheRef.current.clear();
+
+        if (data.postsCreated > 0) {
           showToast(
-            `Pulled ${data.postsCreated} fresh article${data.postsCreated === 1 ? "" : "s"}`
+            `Checked ${data.sourcesSucceeded ?? 70} feeds · Pulled ${data.postsCreated} new article${
+              data.postsCreated === 1 ? "" : "s"
+            }`
           );
-          fetchFeed({
-            tab: activeTab,
-            cursorVal: 0,
-            append: false,
-            search: activeSearch,
-            sourceId: selectedSource?.id || "",
-            domain: selectedDomain,
-            region: selectedRegion,
-            folder: selectedFolder,
-            kindFilter: discussionKind,
-          });
+          if (feedSort !== "latest") {
+            setFeedSort("latest");
+          } else {
+            fetchFeed({
+              tab: activeTab,
+              cursorVal: 0,
+              append: false,
+              search: activeSearch,
+              sourceId: selectedSource?.id || "",
+              domain: selectedDomain,
+              region: selectedRegion,
+              folder: selectedFolder,
+              kindFilter: discussionKind,
+              sort: "latest",
+              seed: shuffleSeed,
+              hideRead,
+            });
+          }
         } else {
-          showToast("Feed is up to date");
+          // No brand-new RSS articles published in the last few minutes -> rotate fresh unread picks from DB
+          const nextSeed = shuffleSeed + 1;
+          setShuffleSeed(nextSeed);
+          setFeedSort("shuffle");
+          const total = data.totalPostsInDb ? ` (${data.totalPostsInDb} indexed)` : "";
+          showToast(
+            `Checked ${data.sourcesSucceeded ?? 70} feeds · Up to date${total} — refreshed with fresh unread picks`
+          );
         }
       } else {
         showToast("Sync failed — try again");
@@ -475,6 +600,54 @@ export default function FeedView({
     } finally {
       setSyncing(false);
     }
+  };
+
+  const handleSaveCustomFeed = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = customFeedName.trim();
+    if (!trimmed || savingCustomFeed) return;
+    setSavingCustomFeed(true);
+    try {
+      const res = await fetch("/api/custom-feeds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmed,
+          domain: selectedDomain || null,
+          region: selectedRegion !== "All" ? selectedRegion : null,
+          query: activeSearch || null,
+        }),
+      });
+      if (res.ok) {
+        const created: CustomFeedItem = await res.json();
+        setCustomFeeds((prev) => [created, ...prev]);
+        setCustomFeedName("");
+        setShowSaveFeedInput(false);
+        showToast(`Pinned "${created.name}" to your sidebar`);
+      }
+    } finally {
+      setSavingCustomFeed(false);
+    }
+  };
+
+  const handleApplyCustomFeed = (cf: CustomFeedItem) => {
+    setActiveTab("for-you");
+    setSelectedSource(null);
+    setSelectedDomain(cf.domain || "");
+    setSelectedRegion(cf.region || "All");
+    setSearchInput(cf.query || "");
+    setActiveSearch(cf.query || "");
+    setMobileNavOpen(false);
+  };
+
+  const handleDeleteCustomFeed = async (id: string) => {
+    setCustomFeeds((prev) => prev.filter((c) => c.id !== id));
+    await fetch(`/api/custom-feeds/${id}`, { method: "DELETE" }).catch(() => {});
+  };
+
+  const handleDeleteHighlight = async (id: string) => {
+    setHighlights((prev) => prev.filter((h) => h.id !== id));
+    await fetch(`/api/highlights/${id}`, { method: "DELETE" }).catch(() => {});
   };
 
   const updatePostState = (postId: string, updater: (p: PostItem) => PostItem) => {
@@ -640,6 +813,7 @@ export default function FeedView({
     { id: "discussions", label: "Discussions", icon: MessageSquareText },
     { id: "popular", label: "Popular", icon: Flame },
     { id: "bookmarks", label: "Bookmarks", icon: Bookmark },
+    { id: "notebook", label: "Notebook", icon: Highlighter },
     { id: "history", label: "History", icon: Clock },
     { id: "leaderboard", label: "Leaderboard", icon: Trophy },
   ];
@@ -660,6 +834,8 @@ export default function FeedView({
     ? "Popular"
     : activeTab === "bookmarks"
     ? "Bookmarks"
+    : activeTab === "notebook"
+    ? "Engineering Notebook"
     : activeTab === "history"
     ? "Reading History"
     : "Leaderboard";
@@ -680,12 +856,17 @@ export default function FeedView({
     ? "Most synthesized and discussed articles across CoreFeed"
     : activeTab === "bookmarks"
     ? "Saved articles organized in custom folders"
+    : activeTab === "notebook"
+    ? "Key passages & engineering notes captured inside the Reader"
     : activeTab === "history"
     ? "Articles you've opened and analyzed"
     : "Top builders ranked by active learning XP";
 
   const showArticleFilters =
-    activeTab !== "leaderboard" && activeTab !== "discussions" && activeTab !== "history";
+    activeTab !== "leaderboard" &&
+    activeTab !== "discussions" &&
+    activeTab !== "history" &&
+    activeTab !== "notebook";
 
   const sidebarContent = (
     <div className="flex flex-col h-full justify-between py-4 px-3">
@@ -714,6 +895,52 @@ export default function FeedView({
             );
           })}
         </nav>
+
+        {/* Pinned Custom Feeds */}
+        {customFeeds.length > 0 && (
+          <div className="space-y-1">
+            <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              Pinned Feeds
+            </p>
+            <div className="space-y-0.5">
+              {customFeeds.map((cf) => {
+                const isActive =
+                  activeTab === "for-you" &&
+                  !selectedSource &&
+                  (cf.domain || "") === selectedDomain &&
+                  (cf.region || "All") === selectedRegion &&
+                  (cf.query || "") === activeSearch;
+                return (
+                  <div
+                    key={cf.id}
+                    className={`group flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors ${
+                      isActive
+                        ? "bg-indigo-500/15 text-indigo-300"
+                        : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleApplyCustomFeed(cf)}
+                      className="flex items-center gap-2 min-w-0 flex-1 text-left"
+                    >
+                      <Pin className="w-3 h-3 flex-shrink-0 text-indigo-400" />
+                      <span className="truncate">{cf.name}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustomFeed(cf.id)}
+                      aria-label={`Remove ${cf.name}`}
+                      className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400 transition-opacity"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Followed Channels */}
         <div className="space-y-1">
@@ -843,7 +1070,13 @@ export default function FeedView({
         </div>
 
         {/* Center Search */}
-        <div className="flex-1 max-w-xl">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setActiveSearch(searchInput.trim());
+          }}
+          className="flex-1 max-w-xl"
+        >
           <div className="relative">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -851,13 +1084,16 @@ export default function FeedView({
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search articles, VLSI, RecSys, Energy, Dairy, Neuro..."
+              placeholder="Search articles, VLSI, RecSys, Energy, Dairy, Neuro... (Enter)"
               className="w-full bg-[#12161F] border border-[#1E2430] rounded-xl pl-9 pr-14 py-1.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
             />
             {searchInput ? (
               <button
                 type="button"
-                onClick={() => setSearchInput("")}
+                onClick={() => {
+                  setSearchInput("");
+                  setActiveSearch("");
+                }}
                 aria-label="Clear search"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-white"
               >
@@ -869,7 +1105,7 @@ export default function FeedView({
               </kbd>
             )}
           </div>
-        </div>
+        </form>
 
         {/* Right: Sync + Mastery Popover + Avatar */}
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -1215,8 +1451,148 @@ export default function FeedView({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 hover:bg-emerald-500/15 text-xs font-medium transition-colors"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                Tune Core / Learning Goals
+                Tune Goals
               </Link>
+
+              {/* Sort Mode Selector: Smart | Latest | Fresh Shuffle */}
+              {activeTab !== "briefing" && (
+                <div className="inline-flex items-center bg-[#12161F] border border-[#1E2430] rounded-xl p-0.5">
+                  {(
+                    [
+                      { id: "smart", label: "Smart" },
+                      { id: "latest", label: "Latest" },
+                      { id: "shuffle", label: "Shuffle" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        if (opt.id === "shuffle") {
+                          setFeedSort("shuffle");
+                          setShuffleSeed((s) => s + 1);
+                        } else {
+                          setFeedSort(opt.id);
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                        feedSort === opt.id
+                          ? "bg-indigo-500/20 text-indigo-300"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      {opt.id === "shuffle" && <Shuffle className="w-3 h-3" />}
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Hide Read Toggle */}
+              <button
+                type="button"
+                onClick={() => setHideRead((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-colors ${
+                  hideRead
+                    ? "bg-indigo-500/15 border-indigo-500/35 text-indigo-300"
+                    : "bg-[#12161F] border-[#1E2430] text-slate-400 hover:text-white"
+                }`}
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+                Hide Read
+              </button>
+
+              {/* Save Active Filter Combo as Pinned Custom Feed */}
+              {(selectedDomain || selectedRegion !== "All" || activeSearch) &&
+                (!showSaveFeedInput ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomFeedName(
+                        [
+                          selectedDomain ? selectedDomain.split(",")[0] : "",
+                          selectedRegion !== "All" ? selectedRegion : "",
+                          activeSearch ? `"${activeSearch}"` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
+                          .slice(0, 48)
+                      );
+                      setShowSaveFeedInput(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 hover:bg-indigo-500/20 text-xs font-medium transition-colors"
+                  >
+                    <Pin className="w-3.5 h-3.5" />
+                    Pin Feed
+                  </button>
+                ) : (
+                  <form
+                    onSubmit={handleSaveCustomFeed}
+                    className="inline-flex items-center gap-1.5 bg-[#12161F] border border-indigo-500/40 rounded-xl p-1"
+                  >
+                    <input
+                      type="text"
+                      value={customFeedName}
+                      onChange={(e) => setCustomFeedName(e.target.value)}
+                      placeholder="Custom feed name..."
+                      className="bg-transparent px-2 py-0.5 text-xs text-white placeholder-slate-500 focus:outline-none w-36"
+                      autoFocus
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingCustomFeed || !customFeedName.trim()}
+                      className="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold disabled:opacity-40"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSaveFeedInput(false)}
+                      className="p-0.5 text-slate-400 hover:text-white"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </form>
+                ))}
+            </div>
+          )}
+
+          {/* Active Search Summary Banner */}
+          {activeSearch && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs">
+              <div className="flex items-center gap-2 text-indigo-200">
+                <Search className="w-3.5 h-3.5 text-indigo-400" />
+                <span>
+                  {loading
+                    ? `Searching for "${activeSearch}"...`
+                    : `Found ${totalMatches} match${totalMatches === 1 ? "" : "es"} for "${activeSearch}"`}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {(selectedDomain || selectedRegion !== "All" || selectedSource) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDomain("");
+                      setSelectedRegion("All");
+                      setSelectedSource(null);
+                    }}
+                    className="text-[11px] font-semibold text-indigo-300 hover:text-white underline"
+                  >
+                    Search across all 20 domains
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput("");
+                    setActiveSearch("");
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#0B0E14] border border-[#1E2430] text-slate-300 hover:text-white text-[11px]"
+                >
+                  Clear <X className="w-3 h-3" />
+                </button>
+              </div>
             </div>
           )}
 
@@ -1327,8 +1703,77 @@ export default function FeedView({
               </div>
             )}
 
-          {/* View Body: Discussions | Leaderboard | Article Feed */}
-          {activeTab === "discussions" ? (
+          {/* View Body: Notebook | Discussions | Leaderboard | Article Feed */}
+          {activeTab === "notebook" ? (
+            <div className="space-y-4 max-w-4xl">
+              {highlightsLoading ? (
+                <div className="flex justify-center py-16">
+                  <div className="w-7 h-7 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : highlights.length === 0 ? (
+                <div className="bg-[#12161F] border border-[#1E2430] rounded-2xl p-10 text-center space-y-2.5">
+                  <Highlighter className="w-8 h-8 text-amber-400 mx-auto" />
+                  <p className="text-sm font-semibold text-white">
+                    {activeSearch ? `No highlights matching "${activeSearch}"` : "Your Engineering Notebook is empty"}
+                  </p>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    Open any article in the Reader Drawer and highlight text (or click &ldquo;Highlight&rdquo;) to save key quotes &amp; personal takeaways here (+10–15 XP each).
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {highlights.map((h) => (
+                    <article
+                      key={h.id}
+                      className="bg-[#12161F] border border-[#1E2430] rounded-2xl p-5 space-y-3 hover:border-amber-500/30 transition-colors"
+                    >
+                      <blockquote className="text-sm text-slate-100 leading-relaxed border-l-2 border-amber-400 pl-3.5">
+                        &ldquo;{h.quote}&rdquo;
+                      </blockquote>
+                      {h.note && (
+                        <p className="text-xs text-amber-200/90 bg-amber-500/5 border border-amber-500/15 rounded-xl px-3.5 py-2 leading-relaxed">
+                          <span className="font-semibold text-amber-300">Note:</span> {h.note}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                        <div className="flex items-center flex-wrap gap-2 min-w-0">
+                          <a
+                            href={h.post.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 font-semibold text-indigo-300 hover:underline truncate max-w-md"
+                          >
+                            {h.post.title}
+                            <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                          </a>
+                          <span className="text-slate-500">· {h.post.sourceName}</span>
+                          {h.post.domains.slice(0, 2).map((d) => (
+                            <span
+                              key={d}
+                              className="text-[10px] px-2 py-0.5 rounded bg-[#0B0E14] border border-[#1E2430] text-slate-400"
+                            >
+                              {d}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                          <span>{formatRelativeTime(h.createdAt)}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteHighlight(h.id)}
+                            aria-label="Delete highlight"
+                            className="text-slate-500 hover:text-rose-400 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : activeTab === "discussions" ? (
             <div className="space-y-4 max-w-4xl">
               <div className="flex flex-wrap gap-1.5">
                 {[
@@ -1598,6 +2043,9 @@ export default function FeedView({
                         region: selectedRegion,
                         folder: selectedFolder,
                         kindFilter: discussionKind,
+                        sort: feedSort,
+                        seed: shuffleSeed,
+                        hideRead,
                       })
                     }
                     disabled={loadingMore}

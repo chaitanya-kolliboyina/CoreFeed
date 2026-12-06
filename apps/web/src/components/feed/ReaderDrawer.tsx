@@ -10,14 +10,17 @@ import {
   GitBranch,
   Heart,
   HelpCircle,
+  Highlighter,
   MessageSquare,
   Repeat2,
   Send,
   Sparkles,
   ThumbsUp,
+  Trash2,
   X,
 } from "lucide-react";
 import {
+  HighlightItem,
   InsightThreadItem,
   PostItem,
   UserStats,
@@ -72,6 +75,13 @@ export default function ReaderDrawer({
   const [loadedHtml, setLoadedHtml] = useState<string | null | undefined>(undefined);
   const [contentLoading, setContentLoading] = useState(false);
 
+  // In-Reader Highlights & Quotes state
+  const [highlights, setHighlights] = useState<HighlightItem[]>([]);
+  const [showHighlightBox, setShowHighlightBox] = useState(false);
+  const [highlightQuote, setHighlightQuote] = useState("");
+  const [highlightNote, setHighlightNote] = useState("");
+  const [savingHighlight, setSavingHighlight] = useState(false);
+
   // Attention-based related articles (continuations + cross-domain bridges)
   const [continuations, setContinuations] = useState<PostItem[]>([]);
   const [bridges, setBridges] = useState<PostItem[]>([]);
@@ -107,12 +117,13 @@ export default function ReaderDrawer({
         const requests: Promise<Response>[] = [
           fetch(`/api/threads?postId=${post!.id}`),
           fetch(`/api/posts/${post!.id}/related`),
+          fetch(`/api/highlights?postId=${post!.id}`),
         ];
         if (cachedHtml === undefined) {
           requests.push(fetch(`/api/posts/${post!.id}`));
         }
 
-        const [threadsRes, relatedRes, contentRes] = await Promise.all(requests);
+        const [threadsRes, relatedRes, highlightsRes, contentRes] = await Promise.all(requests);
         if (threadsRes?.ok && !cancelled) {
           setThreads(await threadsRes.json());
         }
@@ -120,6 +131,9 @@ export default function ReaderDrawer({
           const rel = await relatedRes.json();
           setContinuations(rel.continuations || []);
           setBridges(rel.bridges || []);
+        }
+        if (highlightsRes?.ok && !cancelled) {
+          setHighlights(await highlightsRes.json());
         }
         if (contentRes?.ok && !cancelled) {
           const detail = await contentRes.json();
@@ -228,6 +242,47 @@ export default function ReaderDrawer({
       })
     );
     await fetch(`/api/threads/${threadId}/upvote`, { method: "POST" });
+  };
+
+  const handleCaptureSelection = () => {
+    const selected = window.getSelection()?.toString().trim() || "";
+    if (selected.length >= 12) {
+      setHighlightQuote(selected.slice(0, 1000));
+      setShowHighlightBox(true);
+    }
+  };
+
+  const handleSaveHighlight = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (highlightQuote.trim().length < 10 || savingHighlight) return;
+    setSavingHighlight(true);
+    try {
+      const res = await fetch("/api/highlights", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          postId: post.id,
+          quote: highlightQuote.trim(),
+          note: highlightNote.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.highlight) {
+        setHighlights((prev) => [data.highlight, ...prev]);
+        setHighlightQuote("");
+        setHighlightNote("");
+        setShowHighlightBox(false);
+        onThreadCreated(post.id, data.user, data.xpAwarded);
+        showXp(`Saved highlight to Notebook (+${data.xpAwarded} XP)`);
+      }
+    } finally {
+      setSavingHighlight(false);
+    }
+  };
+
+  const handleDeleteHighlight = async (id: string) => {
+    setHighlights((prev) => prev.filter((h) => h.id !== id));
+    await fetch(`/api/highlights/${id}`, { method: "DELETE" }).catch(() => {});
   };
 
   const reflectionQuestion =
@@ -367,36 +422,126 @@ export default function ReaderDrawer({
               <Bookmark className={`w-3.5 h-3.5 ${post.isSaved ? "fill-current" : ""}`} />
               {post.isSaved ? post.bookmarkLabel || "Saved" : "Bookmark"}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setShowHighlightBox((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                showHighlightBox
+                  ? "bg-amber-500/15 border-amber-500/30 text-amber-300"
+                  : "border-[#1E2430] text-slate-300 hover:bg-white/5"
+              }`}
+            >
+              <Highlighter className="w-3.5 h-3.5" />
+              Highlight
+            </button>
           </div>
 
-          {/* Article Body / Summary */}
-          {contentLoading ? (
-            <div className="space-y-3 py-2 animate-pulse">
-              <div className="h-3.5 w-full bg-[#181D29] rounded" />
-              <div className="h-3.5 w-11/12 bg-[#181D29] rounded" />
-              <div className="h-3.5 w-4/5 bg-[#181D29] rounded" />
-            </div>
-          ) : loadedHtml ? (
-            <div
-              className="reader-prose text-sm"
-              dangerouslySetInnerHTML={{ __html: loadedHtml }}
-            />
-          ) : (
-            <div className="bg-[#0B0E14] border border-[#1E2430] rounded-xl p-5 space-y-3">
-              <p className="text-sm text-slate-300 leading-relaxed">
-                {post.excerpt || "Open the original publication to read the complete piece."}
+          {/* Highlight / Quote Saver Box (also auto-opens on text selection) */}
+          {showHighlightBox && (
+            <form
+              onSubmit={handleSaveHighlight}
+              className="bg-amber-500/[0.06] border border-amber-500/25 rounded-xl p-4 space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                  <Highlighter className="w-3.5 h-3.5" />
+                  Save Quote to Personal Notebook (+10–15 XP)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowHighlightBox(false)}
+                  className="text-slate-400 hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                value={highlightQuote}
+                onChange={(e) => setHighlightQuote(e.target.value)}
+                placeholder="Select any text in the article below or paste a key passage..."
+                className="w-full bg-[#0B0E14] border border-[#1E2430] rounded-lg p-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 resize-none"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={highlightNote}
+                  onChange={(e) => setHighlightNote(e.target.value)}
+                  placeholder="Optional personal note or takeaway..."
+                  className="flex-1 bg-[#0B0E14] border border-[#1E2430] rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="submit"
+                  disabled={savingHighlight || highlightQuote.trim().length < 10}
+                  className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-bold transition-colors"
+                >
+                  {savingHighlight ? "Saving..." : "Save"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Saved Highlights on This Article */}
+          {highlights.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90">
+                Your Highlights ({highlights.length})
               </p>
-              <a
-                href={post.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-400 hover:text-indigo-300"
-              >
-                Continue reading on {post.source.name}
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {highlights.map((h) => (
+                <div
+                  key={h.id}
+                  className="bg-[#0B0E14] border-l-2 border-amber-400 rounded-r-xl p-3 flex items-start justify-between gap-2"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-xs text-slate-200 italic leading-relaxed">
+                      &ldquo;{h.quote}&rdquo;
+                    </p>
+                    {h.note && <p className="text-[11px] text-amber-300/90">Note: {h.note}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteHighlight(h.id)}
+                    aria-label="Delete highlight"
+                    className="text-slate-500 hover:text-rose-400 p-1 flex-shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
             </div>
           )}
+
+          {/* Article Body / Summary (select any text to highlight!) */}
+          <div onMouseUp={handleCaptureSelection}>
+            {contentLoading ? (
+              <div className="space-y-3 py-2 animate-pulse">
+                <div className="h-3.5 w-full bg-[#181D29] rounded" />
+                <div className="h-3.5 w-11/12 bg-[#181D29] rounded" />
+                <div className="h-3.5 w-4/5 bg-[#181D29] rounded" />
+              </div>
+            ) : loadedHtml ? (
+              <div
+                className="reader-prose text-sm"
+                dangerouslySetInnerHTML={{ __html: loadedHtml }}
+              />
+            ) : (
+              <div className="bg-[#0B0E14] border border-[#1E2430] rounded-xl p-5 space-y-3">
+                <p className="text-sm text-slate-300 leading-relaxed">
+                  {post.excerpt || "Open the original publication to read the complete piece."}
+                </p>
+                <a
+                  href={post.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+                >
+                  Continue reading on {post.source.name}
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            )}
+          </div>
 
           {/* Active Learning: Think, Analyze & Post Insight Thread */}
           <section

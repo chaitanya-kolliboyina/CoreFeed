@@ -41,6 +41,8 @@ model User {
   insightThreads  InsightThread[]
   threadReplies   ThreadReply[]
   threadUpvotes   ThreadUpvote[]
+  highlights      Highlight[]
+  customFeeds     CustomFeed[]
 }
 
 model Account {
@@ -138,6 +140,7 @@ model Post {
   saves          Save[]
   readEvents     ReadEvent[]
   insightThreads InsightThread[]
+  highlights     Highlight[]
 
   @@index([publishedAt(sort: Desc)])
   @@index([sourceId, publishedAt(sort: Desc)])
@@ -269,4 +272,31 @@ model ThreadUpvote {
   thread    InsightThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@id([userId, threadId])
+}
+
+model Highlight {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  quote     String
+  note      String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([postId])
+}
+
+model CustomFeed {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  domain    String?
+  region    String?
+  query     String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
 }

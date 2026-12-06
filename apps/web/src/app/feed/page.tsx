@@ -4,9 +4,30 @@ import { redirect } from "next/navigation";
 import { prisma } from "@repo/db";
 import { rankPosts } from "@/lib/feed";
 import FeedView from "./FeedView";
-import type { PostItem } from "@/components/feed/types";
+import type { FeedTab, PostItem } from "@/components/feed/types";
 
-export default async function FeedPage() {
+const VALID_TABS: FeedTab[] = [
+  "briefing",
+  "for-you",
+  "deep-dives",
+  "discussions",
+  "popular",
+  "bookmarks",
+  "notebook",
+  "history",
+  "leaderboard",
+];
+
+export default async function FeedPage({
+  searchParams,
+}: {
+  searchParams?: { tab?: string; q?: string };
+}) {
+  const initialTab: FeedTab =
+    searchParams?.tab && VALID_TABS.includes(searchParams.tab as FeedTab)
+      ? (searchParams.tab as FeedTab)
+      : "for-you";
+  const initialSearch = typeof searchParams?.q === "string" ? searchParams.q.trim() : "";
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     redirect("/login");
@@ -181,10 +202,12 @@ export default async function FeedPage() {
     <main className="min-h-screen bg-[#0B0E14] text-slate-100">
       <FeedView
         initialUser={user}
-        initialPosts={initialPosts}
-        initialNextCursor={initialNextCursor}
+        initialPosts={initialTab === "for-you" && !initialSearch ? initialPosts : []}
+        initialNextCursor={initialTab === "for-you" && !initialSearch ? initialNextCursor : null}
         initialTodayReads={todayReads}
         initialLatestPostAt={initialLatestPostAt}
+        initialTab={initialTab}
+        initialSearch={initialSearch}
       />
     </main>
   );

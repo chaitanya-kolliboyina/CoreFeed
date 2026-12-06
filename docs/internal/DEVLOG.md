@@ -6,6 +6,17 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-07 — v1.1.0 (Search & Sync Fixes, Highlights Notebook, Custom Feeds & Chrome New-Tab Extension)
+* **Search Bug Postmortem & Fix**:
+  * *Root Cause*: `/api/feed` previously matched the raw query string as a single `contains` substring (breaking any 2+ word query like `"ai inference"` unless consecutive), omitted `author` and `tag.slug`, ranked search results by personal interest weights instead of query relevance, and ignored `search` on `Discussions` and `Leaderboard`.
+  * *Fix*: Added `apps/web/src/lib/search.ts` (`tokenizeSearchQuery`, `buildPrismaSearchWhere`, `scoreSearchRelevance`). `/api/feed` now executes multi-token `AND` search across `title`, `excerpt`, `author`, `source.name`, `tag.label`, `tag.domain`, and `tag.slug` with automatic `OR` fallback and relevance-ranked sorting. Extended search to `/api/threads` (`Discussions`), `Notebook`, `History`, and `Leaderboard`; wrapped search input in a `<form>` for instant Enter-to-search and added match count banner + 1-click "Search across all 20 domains".
+* **Sync Refresh Bug Postmortem & Fix**:
+  * *Root Cause*: `POST /api/ingest` enforced a 2-minute cooldown, `FeedView` skipped refetching when `postsCreated === 0` without clearing `feedCacheRef`, and `/api/feed` returned the identical deterministic top 18 posts every time.
+  * *Fix*: Lowered cooldown to 25s with `?force=true` bypass on manual click; cleared `feedCacheRef` on every sync; added `sort=smart|latest|shuffle` + `seed=<n>` (unread-first deterministic shuffle) + `hideRead=true` to `/api/feed`. When RSS feeds have 0 brand-new publications since the last check, Sync rotates `shuffleSeed` to surface fresh unread articles from the Neon catalog while reporting checked feeds & total indexed articles.
+* **Schema (`packages/db/prisma/schema.prisma`)**: Added `Highlight` and `CustomFeed` models with composite indexes; pushed to Neon via `db:push`.
+* **New Endpoints & UI**: Added `/api/highlights`, `/api/highlights/[id]`, `/api/custom-feeds`, `/api/custom-feeds/[id]`; added text-selection highlight saver in `ReaderDrawer.tsx`; added `Notebook` tab, `Pinned Feeds` sidebar section, sort pills (`Smart` | `Latest` | `Shuffle`), and `Hide Read` toggle in `FeedView.tsx`; added `?tab=` and `?q=` URL deep-link support in `apps/web/src/app/feed/page.tsx`.
+* **Browser Extension (`apps/extension/`)**: Built Manifest V3 Chrome/Edge/Brave new-tab override extension with exact `16/48/128px` PNG icons, `chrome.storage.sync` Hosted vs. Local `:3000` toggle, instant search, and tab quick-launch tiles.
+
 ### 2026-12-06 — v1.0.1 (Performance, Zero-Hang UX & Internal Architecture Docs)
 * **PostgreSQL Indexes**: Added 8 composite/sorted indexes across `Post`, `PostTag`, `Tag`, `ReadEvent`, `Save`, `Like`, `Repost`, and `InsightThread` and pushed to Neon DB. Disabled default Prisma stdout query logging (`log: ['error']`, opt-in via `PRISMA_LOG_QUERIES=true`).
 * **Payload Reduction (~85%)**: Stripped `contentHtml` from `/api/feed`, `/api/history`, and `/api/posts/[id]/related`; added `GET /api/posts/[id]` (`max-age=300`) with hover-to-prefetch in `ArticleCard` and instant hydration in `ReaderDrawer`.

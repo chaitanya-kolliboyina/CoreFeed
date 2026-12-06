@@ -159,11 +159,38 @@ export interface BookmarkFolder {
   count: number;
 }
 
+export interface HighlightItem {
+  id: string;
+  postId: string;
+  quote: string;
+  note: string | null;
+  createdAt: string;
+  post: {
+    id: string;
+    title: string;
+    url: string;
+    sourceName: string;
+    domains: string[];
+  };
+}
+
+export interface CustomFeedItem {
+  id: string;
+  name: string;
+  domain: string | null;
+  region: string | null;
+  query: string | null;
+  createdAt: string;
+}
+
+export type FeedSort = "smart" | "latest" | "shuffle";
+
 export type FeedTab =
   | "briefing"
   | "for-you"
   | "deep-dives"
   | "discussions"
+  | "notebook"
   | "popular"
   | "bookmarks"
   | "history"

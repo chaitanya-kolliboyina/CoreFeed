@@ -1,18 +1,18 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import { prisma } from "@repo/db";
 import { syncLiveFeeds } from "@/lib/ingest";
 
 export const maxDuration = 60;
 
-const MANUAL_COOLDOWN_MS = 2 * 60 * 1000; // 2 minutes between manual syncs
+const MANUAL_COOLDOWN_MS = 25 * 1000; // 25s gentle guard against rapid double-clicks
 let lastManualSyncAt = 0;
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
   const cronSecret = process.env.CRON_SECRET;
 
-  // Allow Vercel Cron with CRON_SECRET, or authenticated users in dev/manual hits
   if (cronSecret) {
     if (authHeader !== `Bearer ${cronSecret}`) {
       const session = await getServerSession(authOptions);
@@ -41,18 +41,24 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const { searchParams } = new URL(request.url);
+  const force = searchParams.get("force") === "true";
+
   const now = Date.now();
-  if (now - lastManualSyncAt < MANUAL_COOLDOWN_MS) {
+  if (!force && now - lastManualSyncAt < MANUAL_COOLDOWN_MS) {
+    const totalPostsInDb = await prisma.post.count();
     const retryAfterSec = Math.ceil((MANUAL_COOLDOWN_MS - (now - lastManualSyncAt)) / 1000);
     return NextResponse.json({
       ok: true,
       cached: true,
+      postsCreated: 0,
+      totalPostsInDb,
       retryAfterSec,
       syncedAt: new Date(lastManualSyncAt).toISOString(),
     });
@@ -61,7 +67,13 @@ export async function POST() {
   try {
     const result = await syncLiveFeeds(30);
     lastManualSyncAt = Date.now();
-    return NextResponse.json({ ok: true, cached: false, ...result });
+    const totalPostsInDb = await prisma.post.count();
+    return NextResponse.json({
+      ok: true,
+      cached: false,
+      totalPostsInDb,
+      ...result,
+    });
   } catch (error: unknown) {
     const err = error as Error;
     return NextResponse.json(

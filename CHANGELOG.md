@@ -7,6 +7,21 @@ This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a C
 
 ---
 
+## [1.1.0] - 2026-12-07
+
+### Added
+- **In-Reader Text Highlighting & Engineering Notebook**: Select any passage inside the Reader Drawer (or add a quick quote + personal note) to build your searchable Engineering Notebook (`Notebook` tab in the sidebar) while earning Mastery XP.
+- **Pinned Custom Feeds**: Pin any combination of domain, region, and search query to your left sidebar for one-click access to dedicated intelligence feeds.
+- **Sort Modes & Hide Read Filter**: Switch between **Smart**, **Latest**, and **Shuffle** sort modes and toggle **Hide Read** directly from the feed bar.
+- **Browser New-Tab Extension (Chrome / Edge / Brave)**: Replace blank browser tabs with a distraction-free CoreFeed launcher featuring instant 20-domain search and one-click shortcuts to Daily Briefing, Deep Dives, Notebook, and Discussions (`apps/extension`).
+
+### Improved
+- **Multi-Word Search Across Every Tab**: Search now matches multi-word topics, authors, sources, and domains with relevance ranking across your feed, Discussions, Notebook, Reading History, and Leaderboard, plus instant Enter-to-search and match counters.
+- **Smarter Live Feed Sync**: Clicking **Sync** now always forces a live RSS check, clears stale cached results, and refreshes your view with fresh unread picks even when feeds are already up to date.
+- **Faster Navigation & Mobile PWA Bar**: Added instant hover-prefetching for the Reader Drawer, faster tab switching, infinite scroll, keyboard shortcuts (`⌘K`, `g`, `1–4`), and a mobile bottom navigation bar.
+
+---
+
 ## [1.0.0] - 2026-12-06
 
 ### Added

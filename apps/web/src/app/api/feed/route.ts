@@ -3,6 +3,19 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@repo/db";
 import { rankPosts } from "@/lib/feed";
+import {
+  tokenizeSearchQuery,
+  buildPrismaSearchWhere,
+  scoreSearchRelevance,
+} from "@/lib/search";
+
+function seededHash(str: string, seed: number): number {
+  let h = seed | 0;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 2654435761);
+  }
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
 
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
@@ -15,6 +28,9 @@ export async function GET(request: Request) {
   const cursor = Math.max(0, parseInt(searchParams.get("cursor") || "0", 10));
   const search = (searchParams.get("search") || "").trim();
   const tab = (searchParams.get("tab") || "for-you").toLowerCase();
+  const sort = (searchParams.get("sort") || "smart").toLowerCase(); // smart | latest | shuffle
+  const shuffleSeed = parseInt(searchParams.get("seed") || "1", 10) || 1;
+  const hideRead = searchParams.get("hideRead") === "true";
   const sourceId = searchParams.get("sourceId") || "";
   const domain = searchParams.get("domain") || "";
   const region = searchParams.get("region") || "";
@@ -25,7 +41,11 @@ export async function GET(request: Request) {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
-    const needsAttention = tab === "for-you" || tab === "briefing" || tab === "deep-dives";
+    const searchTokens = search ? tokenizeSearchQuery(search) : [];
+    const needsAttention =
+      !search &&
+      sort === "smart" &&
+      (tab === "for-you" || tab === "briefing" || tab === "deep-dives");
 
     const [
       userMeta,
@@ -71,23 +91,14 @@ export async function GET(request: Request) {
             },
           })
         : Promise.resolve([]),
-      prisma.like.findMany({
-        where: { userId },
-        select: { postId: true },
-      }),
+      prisma.like.findMany({ where: { userId }, select: { postId: true } }),
       prisma.save.findMany({
         where: { userId },
         select: { postId: true, label: true, createdAt: true },
         orderBy: { createdAt: "desc" },
       }),
-      prisma.repost.findMany({
-        where: { userId },
-        select: { postId: true },
-      }),
-      prisma.userSource.findMany({
-        where: { userId },
-        select: { sourceId: true },
-      }),
+      prisma.repost.findMany({ where: { userId }, select: { postId: true } }),
+      prisma.userSource.findMany({ where: { userId }, select: { sourceId: true } }),
     ]);
 
     const interestTagIds = userInterests.map((ui) => ui.tagId);
@@ -114,108 +125,123 @@ export async function GET(request: Request) {
       .map(([label, count]) => ({ label, count }))
       .sort((a, b) => b.count - a.count);
 
+    // Build base non-search filter clauses
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const whereClauses: any[] = [];
-
-    if (search) {
-      whereClauses.push({
-        OR: [
-          { title: { contains: search, mode: "insensitive" } },
-          { excerpt: { contains: search, mode: "insensitive" } },
-          { source: { name: { contains: search, mode: "insensitive" } } },
-          {
-            tags: {
-              some: {
-                tag: {
-                  OR: [
-                    { label: { contains: search, mode: "insensitive" } },
-                    { domain: { contains: search, mode: "insensitive" } },
-                  ],
-                },
-              },
-            },
-          },
-        ],
-      });
+    const baseClauses: any[] = [];
+    if (sourceId) baseClauses.push({ sourceId });
+    if (domain) baseClauses.push({ tags: { some: { tag: { domain } } } });
+    if (region && region !== "All") baseClauses.push({ source: { region } });
+    if (tab === "deep-dives") baseClauses.push({ wordCount: { gte: 800 } });
+    if (hideRead && readPostIds.length > 0 && tab !== "bookmarks") {
+      baseClauses.push({ id: { notIn: readPostIds } });
     }
-
-    if (sourceId) whereClauses.push({ sourceId });
-    if (domain) whereClauses.push({ tags: { some: { tag: { domain } } } });
-    if (region && region !== "All") whereClauses.push({ source: { region } });
-    if (tab === "deep-dives") whereClauses.push({ wordCount: { gte: 800 } });
-
     if (tab === "bookmarks") {
       const targetSavedIds = saves
         .filter((s) => !folder || (s.label || "Reading List") === folder)
         .map((s) => s.postId);
-
-      whereClauses.push({
+      baseClauses.push({
         id: { in: targetSavedIds.length > 0 ? targetSavedIds : ["__none__"] },
       });
     }
 
-    const where = whereClauses.length > 0 ? { AND: whereClauses } : {};
-
-    // Explicitly omit heavy `contentHtml` from feed list queries (loaded on-demand via /api/posts/[id])
-    const posts = await prisma.post.findMany({
-      where,
-      select: {
-        id: true,
-        sourceId: true,
-        title: true,
-        url: true,
-        author: true,
-        excerpt: true,
-        imageUrl: true,
-        publishedAt: true,
-        wordCount: true,
-        reflectionPrompt: true,
-        termVector: needsAttention,
-        createdAt: true,
-        source: {
-          select: {
-            id: true,
-            name: true,
-            siteUrl: true,
-            feedUrl: true,
-            region: true,
-            hasFullFeed: true,
-          },
+    const postSelect = {
+      id: true,
+      sourceId: true,
+      title: true,
+      url: true,
+      author: true,
+      excerpt: true,
+      imageUrl: true,
+      publishedAt: true,
+      wordCount: true,
+      reflectionPrompt: true,
+      termVector: needsAttention,
+      createdAt: true,
+      source: {
+        select: {
+          id: true,
+          name: true,
+          siteUrl: true,
+          feedUrl: true,
+          region: true,
+          hasFullFeed: true,
         },
-        tags: {
-          select: {
-            postId: true,
-            tagId: true,
-            weight: true,
-            origin: true,
-            tag: {
-              select: {
-                id: true,
-                slug: true,
-                label: true,
-                pillar: true,
-                domain: true,
-              },
+      },
+      tags: {
+        select: {
+          postId: true,
+          tagId: true,
+          weight: true,
+          origin: true,
+          tag: {
+            select: {
+              id: true,
+              slug: true,
+              label: true,
+              pillar: true,
+              domain: true,
             },
           },
         },
-        _count: {
-          select: {
-            likes: true,
-            comments: true,
-            reposts: true,
-            insightThreads: true,
-          },
+      },
+      _count: {
+        select: {
+          likes: true,
+          comments: true,
+          reposts: true,
+          insightThreads: true,
         },
       },
+    };
+
+    const queryTake = search ? 250 : sort === "shuffle" ? 260 : 160;
+
+    // Multi-token search: try strict AND first; if 0 matches on 2+ tokens, gracefully fall back to OR
+    let posts = await prisma.post.findMany({
+      where:
+        searchTokens.length > 0
+          ? { AND: [...baseClauses, buildPrismaSearchWhere(searchTokens, "and")] }
+          : baseClauses.length > 0
+          ? { AND: baseClauses }
+          : {},
+      select: postSelect,
       orderBy: { publishedAt: "desc" },
-      take: 140,
+      take: queryTake,
     });
+
+    if (posts.length === 0 && searchTokens.length > 1) {
+      posts = await prisma.post.findMany({
+        where: { AND: [...baseClauses, buildPrismaSearchWhere(searchTokens, "or")] },
+        select: postSelect,
+        orderBy: { publishedAt: "desc" },
+        take: queryTake,
+      });
+    }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let orderedPosts: any[] = posts;
 
-    if (tab === "popular") {
+    if (search) {
+      // Rank strictly by multi-token search relevance (exact phrase, title hits, tags, source, excerpt)
+      const now = new Date();
+      orderedPosts = [...posts].sort(
+        (a, b) =>
+          scoreSearchRelevance(b, search, searchTokens, now) -
+          scoreSearchRelevance(a, search, searchTokens, now)
+      );
+    } else if (sort === "latest") {
+      orderedPosts = [...posts].sort(
+        (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+      );
+    } else if (sort === "shuffle") {
+      // Deterministic fresh shuffle prioritizing unread posts so clicking Shuffle / Sync discovers new content across all 72 feeds
+      orderedPosts = [...posts].sort((a, b) => {
+        const readA = readPostSet.has(a.id) ? 1 : 0;
+        const readB = readPostSet.has(b.id) ? 1 : 0;
+        if (readA !== readB) return readA - readB;
+        return seededHash(a.id, shuffleSeed) - seededHash(b.id, shuffleSeed);
+      });
+    } else if (tab === "popular") {
       orderedPosts = [...posts].sort((a, b) => {
         const engA =
           (a._count?.insightThreads || 0) * 6 +
@@ -257,9 +283,9 @@ export async function GET(request: Request) {
       });
     }
 
-    const effectiveLimit = tab === "briefing" ? 8 : limit;
+    const effectiveLimit = tab === "briefing" && !search ? 8 : limit;
     const sliced = orderedPosts.slice(cursor, cursor + effectiveLimit);
-    const hasMore = tab !== "briefing" && cursor + effectiveLimit < orderedPosts.length;
+    const hasMore = (tab !== "briefing" || Boolean(search)) && cursor + effectiveLimit < orderedPosts.length;
     const nextCursor = hasMore ? cursor + effectiveLimit : null;
 
     const latestPostAt =

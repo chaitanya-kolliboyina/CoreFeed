@@ -15,6 +15,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const postId = searchParams.get("postId") || undefined;
   const kind = searchParams.get("kind") || undefined;
+  const search = (searchParams.get("search") || "").trim();
   const userId = session.user.id;
 
   try {
@@ -22,6 +23,16 @@ export async function GET(request: Request) {
       where: {
         ...(postId ? { postId } : {}),
         ...(kind && ALLOWED_KINDS.has(kind) ? { kind } : {}),
+        ...(search
+          ? {
+              OR: [
+                { body: { contains: search, mode: "insensitive" } },
+                { post: { title: { contains: search, mode: "insensitive" } } },
+                { post: { source: { name: { contains: search, mode: "insensitive" } } } },
+                { user: { name: { contains: search, mode: "insensitive" } } },
+              ],
+            }
+          : {}),
       },
       include: {
         user: { select: { id: true, name: true, image: true, level: true } },

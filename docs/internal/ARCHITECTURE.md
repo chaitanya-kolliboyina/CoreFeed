@@ -15,7 +15,8 @@ CoreFeed/
 │       ├── app/                  # Pages (/, /login, /onboarding, /feed, /settings, /changelog, /offline)
 │       │   └── api/              # Authenticated REST endpoints + Vercel Cron ingest
 │       ├── components/           # Modular UI (feed/*, PwaRegistrar.tsx)
-│       └── lib/                  # auth.ts, feed.ts, attention.ts, ingest.ts, releases.ts
+│       └── lib/                  # auth.ts, feed.ts, attention.ts, search.ts, ingest.ts, releases.ts
+├── apps/extension/               # Manifest V3 Chrome/Edge/Brave New-Tab launcher extension
 ├── packages/db/                  # Prisma schema, Neon client Proxy, taxonomy.ts, classifier.ts, seed.ts
 ├── packages/ingest/              # Full CLI RSS + Readability ingestion worker (GitHub Actions)
 ├── docs/internal/                # Private IP specs, architecture docs, devlog & runbooks
@@ -32,6 +33,8 @@ CoreFeed/
 * `Tag`: `@@index([domain])`, `@@index([pillar])` — accelerates 20-domain filters.
 * `ReadEvent`, `Save`, `Like`, `Repost`: `@@index([userId, createdAt(sort: Desc)])` — accelerates history, bookmark ordering, and daily goal counts.
 * `InsightThread`: `@@index([postId, createdAt(sort: Desc)])`, `@@index([createdAt(sort: Desc)])` — accelerates per-article reader threads and the global Discussions feed.
+* `Highlight`: `@@index([userId, createdAt(sort: Desc)])`, `@@index([postId])` — accelerates Engineering Notebook listing and per-article reader highlights.
+* `CustomFeed`: `@@index([userId, createdAt(sort: Desc)])` — accelerates pinned custom feed sidebar hydration.
 * Prisma stdout query logging is disabled by default (`PRISMA_LOG_QUERIES=true` opt-in) to avoid I/O overhead in production.
 
 ### 2.2 Payload Trimming & On-Demand Reader Hydration
@@ -54,7 +57,11 @@ CoreFeed/
 | `/api/auth/[...nextauth]` | GET/POST | NextAuth JWT sessions (GitHub, Google; Dev Sandbox disabled in prod) |
 | `/api/tags` | GET | Full 20-domain / 51-subtopic taxonomy |
 | `/api/onboarding` | POST | Save `coreTags`, `learningTags` (`UserTag.intent`), and `dailyGoal` |
-| `/api/feed` | GET | Ranked & filtered feed (`tab`, `domain`, `region`, `sourceId`, `folder`, `search`, `cursor`) |
+| `/api/feed` | GET | Ranked & filtered feed (`tab`, `domain`, `region`, `sourceId`, `folder`, `search`, `sort`, `seed`, `hideRead`, `cursor`) |
+| `/api/highlights` | GET/POST | List/search Engineering Notebook highlights or save passage quote + note (`+10–15 XP`) |
+| `/api/highlights/[id]` | DELETE | Remove a saved highlight |
+| `/api/custom-feeds` | GET/POST | List or pin custom domain/region/search feeds to the sidebar |
+| `/api/custom-feeds/[id]` | DELETE | Unpin a custom feed |
 | `/api/posts/[id]` | GET | On-demand cleaned article `contentHtml` for Reader Drawer |
 | `/api/posts/[id]/related` | GET | TF-IDF scaled attention Continuations + Cross-Domain Bridges |
 | `/api/posts/[id]/read` | POST | Log read event, award passive XP (`+5`), update Weekend-Grace streak |
@@ -85,9 +92,10 @@ CoreFeed/
 3. **Anti-Doomscroll Career Resilience Model**: Two-intent ranking (*Core Industry* vs. *Want to Learn Next*), finite *Daily Briefing*, Connected Reading continuation paths, and *Active Learning Insight Threads* that reward synthesis over passive scrolling.
 4. **In-App Reader Drawer**: Clean reading + reflection + discussion without leaving the app.
 
-### Gaps to Close in Future Phases (SaaS Roadmap)
-1. **Browser New-Tab Extension (Chrome/Firefox)**: `daily.dev`'s #1 retention loop is replacing the browser new-tab page.
-2. **Reading-Time / Dwell Telemetry & Highlights**: Highlighting passages inside the Reader Drawer and auto-saving quotes to personal notes.
-3. **Team / Org Squads & Shared Curated Feeds (B2B SaaS Monetization)**: Paid team workspaces where engineering orgs share internal reading lists, discussions, and learning tracks.
-4. **Full-Text Search Index (PostgreSQL `tsvector` / GIN)**: Replace `ILIKE` substring search with PostgreSQL full-text search as post count scales past 50,000+ rows.
-5. **Email Digest Delivery (Resend / Postmark)**: Wire `User.weeklyDigest` and `emailAlerts` to actual scheduled email digests.
+### Shipped Differentiators & Next SaaS Roadmap Phases
+1. **Browser New-Tab Extension (`apps/extension`) — SHIPPED (v1.1.0)**: Manifest V3 new-tab override supporting hosted Vercel & local dev targets, instant search (`/feed?q=...`), and tab deep links (`/feed?tab=...`).
+2. **In-Reader Highlights & Engineering Notebook (`Highlight`) — SHIPPED (v1.1.0)**: Text-selection capture inside `ReaderDrawer`, searchable `Notebook` tab, and XP incentives.
+3. **Pinned Custom Feeds (`CustomFeed`) — SHIPPED (v1.1.0)**: Multi-filter saved sidebar feeds (`domain + region + search`).
+4. **Team / Org Squads & Shared Curated Feeds (Next — B2B SaaS Monetization)**: Paid team workspaces where engineering orgs share internal reading lists, discussions, and learning tracks.
+5. **Full-Text Search Index (PostgreSQL `tsvector` / GIN)**: Upgrade multi-token Prisma `AND`/`OR` search (`apps/web/src/lib/search.ts`) to PostgreSQL GIN `tsvector` if post volume exceeds 50,000+ rows.
+6. **Email Digest Delivery (Resend / Postmark)**: Wire `User.weeklyDigest` and `emailAlerts` to actual scheduled email digests.

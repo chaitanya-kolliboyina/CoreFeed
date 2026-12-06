@@ -17,6 +17,43 @@ export interface ReleaseEntry {
  */
 export const PUBLIC_RELEASES: ReleaseEntry[] = [
   {
+    version: "v1.1.0",
+    date: "December 7, 2026",
+    title: "Engineering Notebook, Pinned Custom Feeds, Multi-Word Search & New-Tab Extension",
+    summary:
+      "Turn passive reading into lasting engineering notes with in-reader highlighting, pin custom multi-filter feeds to your sidebar, search accurately across every tab, and launch CoreFeed from every new browser tab.",
+    changes: [
+      {
+        category: "New",
+        text: "In-Reader Text Highlighting & Engineering Notebook: highlight key passages inside the Reader Drawer, add personal takeaways, and search all saved notes from the new Notebook tab.",
+      },
+      {
+        category: "New",
+        text: "Pinned Custom Feeds: save any combination of domain, region, and keyword search right to your sidebar for one-click access.",
+      },
+      {
+        category: "New",
+        text: "Browser New-Tab Extension (Chrome, Edge & Brave): replace blank tabs with instant 20-domain search and one-click shortcuts to Daily Briefing, Deep Dives, Notebook, and Discussions.",
+      },
+      {
+        category: "New",
+        text: "Feed Sort Modes (Smart, Latest, Shuffle) and a Hide Read toggle right inside the workspace filter bar.",
+      },
+      {
+        category: "Improved",
+        text: "Faster browsing with instant hover-preloaded reading, smoother infinite scroll, keyboard shortcuts (⌘K, g, 1–4), and a mobile PWA bottom navigation bar.",
+      },
+      {
+        category: "Fixed",
+        text: "Upgraded search to accurately match multi-word queries across articles, authors, domains, Discussions, Notebook, History, and Leaderboard.",
+      },
+      {
+        category: "Fixed",
+        text: "Fixed Sync so clicking Sync clears cached results, checks live global feeds, and refreshes your view with fresh unread picks even when feeds are already caught up.",
+      },
+    ],
+  },
+  {
     version: "v1.0.0",
     date: "December 6, 2026",
     title: "20 Global Domains, Learning Goals & Insight Threads",

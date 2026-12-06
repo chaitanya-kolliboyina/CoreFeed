@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>New Tab · CoreFeed</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a id="brand-link" href="https://corefeed-plum.vercel.app/feed" class="brand">
+          <img src="icons/icon-48.png" alt="CoreFeed" width="28" height="28" />
+          <span>CoreFeed</span>
+        </a>
+
+        <div class="env-switch" role="group" aria-label="CoreFeed server target">
+          <button type="button" id="env-prod" class="env-btn active">Hosted</button>
+          <button type="button" id="env-local" class="env-btn">Local :3000</button>
+        </div>
+      </header>
+
+      <section class="hero">
+        <div id="clock" class="clock">--:--</div>
+        <p id="greeting" class="subtitle">Intentional engineering intelligence across 20 disciplines.</p>
+
+        <form id="search-form" class="search-form">
+          <input
+            id="search-input"
+            type="text"
+            autocomplete="off"
+            placeholder="Search CoreFeed across VLSI, AI Inference, Quantum, Energy, Biotech..."
+            autofocus
+          />
+          <button type="submit">Search</button>
+        </form>
+
+        <div class="quick-grid">
+          <a class="tile" data-tab="briefing" href="#">
+            <span class="tile-badge emerald">Anti-Doomscroll</span>
+            <strong>Daily Briefing</strong>
+            <small>Your finite daily learning digest</small>
+          </a>
+          <a class="tile" data-tab="for-you" href="#">
+            <span class="tile-badge indigo">Personalized</span>
+            <strong>For You Feed</strong>
+            <small>Core industry + career growth</small>
+          </a>
+          <a class="tile" data-tab="deep-dives" href="#">
+            <span class="tile-badge sky">5m+ Reads</span>
+            <strong>Deep Dives</strong>
+            <small>Substantive engineering posts</small>
+          </a>
+          <a class="tile" data-tab="notebook" href="#">
+            <span class="tile-badge amber">Personal IP</span>
+            <strong>Notebook</strong>
+            <small>Your saved highlights &amp; notes</small>
+          </a>
+          <a class="tile" data-tab="discussions" href="#">
+            <span class="tile-badge violet">Active XP</span>
+            <strong>Insight Threads</strong>
+            <small>Analyze, debate &amp; answer questions</small>
+          </a>
+          <a class="tile" data-tab="bookmarks" href="#">
+            <span class="tile-badge slate">Library</span>
+            <strong>Bookmarks</strong>
+            <small>Saved folders &amp; reading lists</small>
+          </a>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span id="host-label">Connected to https://corefeed-plum.vercel.app</span>
+        <a id="open-full" href="https://corefeed-plum.vercel.app/feed">Open Full Workspace →</a>
+      </footer>
+    </main>
+
+    <script src="newtab.js"></script>
+  </body>
+</html>
