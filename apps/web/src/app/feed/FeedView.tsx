@@ -698,7 +698,7 @@ export default function FeedView({ initialUser }: { initialUser: UserStats }) {
               <div className="absolute right-0 mt-2 w-56 bg-[#181D29] border border-[#252C3B] rounded-xl py-1.5 shadow-2xl z-50">
                 <div className="px-3.5 py-2 border-b border-[#252C3B]">
                   <p className="text-xs font-semibold text-white truncate">
-                    {user.name || "Dev Sandbox"}
+                    {user.name || "Developer"}
                   </p>
                   <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
                 </div>

@@ -5,21 +5,25 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { prisma } from "@repo/db";
 
-export const authOptions: NextAuthOptions = {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  adapter: PrismaAdapter(prisma as any),
-  providers: [
-    GithubProvider({
-      clientId: process.env.GITHUB_ID || "dummy-github-id",
-      clientSecret: process.env.GITHUB_SECRET || "dummy-github-secret",
-    }),
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID || "dummy-google-id",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "dummy-google-secret",
-    }),
+export const isDevSandboxEnabled =
+  process.env.NODE_ENV !== "production" || process.env.ENABLE_DEV_SANDBOX === "true";
+
+const providers: NextAuthOptions["providers"] = [
+  GithubProvider({
+    clientId: process.env.GITHUB_ID || "dummy-github-id",
+    clientSecret: process.env.GITHUB_SECRET || "dummy-github-secret",
+  }),
+  GoogleProvider({
+    clientId: process.env.GOOGLE_CLIENT_ID || "dummy-google-id",
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || "dummy-google-secret",
+  }),
+];
+
+if (isDevSandboxEnabled) {
+  providers.push(
     CredentialsProvider({
       id: "credentials",
-      name: "Dev Bypass",
+      name: "Dev Sandbox",
       credentials: {
         email: { label: "Email", type: "email", placeholder: "test@example.com" },
         name: { label: "Name", type: "text", placeholder: "Test User" },
@@ -45,8 +49,14 @@ export const authOptions: NextAuthOptions = {
           image: user.image,
         };
       },
-    }),
-  ],
+    })
+  );
+}
+
+export const authOptions: NextAuthOptions = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  adapter: PrismaAdapter(prisma as any),
+  providers,
   callbacks: {
     async session({ session, token }) {
       if (session.user) {
