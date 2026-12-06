@@ -12,49 +12,49 @@ export async function GET() {
   const userId = session.user.id;
 
   try {
-    const historyEvents = await prisma.readEvent.findMany({
-      where: { userId },
-      include: {
-        post: {
-          include: {
-            source: true,
-            tags: {
-              include: {
-                tag: true,
+    const [historyEvents, likes, saves, reposts] = await Promise.all([
+      prisma.readEvent.findMany({
+        where: { userId },
+        include: {
+          post: {
+            include: {
+              source: true,
+              tags: {
+                include: {
+                  tag: true,
+                },
               },
-            },
-            _count: {
-              select: {
-                likes: true,
-                comments: true,
-                reposts: true,
+              _count: {
+                select: {
+                  likes: true,
+                  comments: true,
+                  reposts: true,
+                },
               },
             },
           },
         },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-      take: 30,
-    });
+        orderBy: {
+          createdAt: "desc",
+        },
+        take: 40,
+      }),
+      prisma.like.findMany({
+        where: { userId },
+        select: { postId: true },
+      }),
+      prisma.save.findMany({
+        where: { userId },
+        select: { postId: true, label: true },
+      }),
+      prisma.repost.findMany({
+        where: { userId },
+        select: { postId: true },
+      }),
+    ]);
 
-    const likes = await prisma.like.findMany({
-      where: { userId },
-      select: { postId: true },
-    });
     const likedPostIds = new Set(likes.map((l) => l.postId));
-
-    const saves = await prisma.save.findMany({
-      where: { userId },
-      select: { postId: true, label: true },
-    });
-    const savedPostLabels = new Map(saves.map((s) => [s.postId, s.label || "Default"]));
-
-    const reposts = await prisma.repost.findMany({
-      where: { userId },
-      select: { postId: true },
-    });
+    const savedPostLabels = new Map(saves.map((s) => [s.postId, s.label || "Reading List"]));
     const repostedPostIds = new Set(reposts.map((r) => r.postId));
 
     const result = historyEvents.map((event) => {
@@ -63,10 +63,14 @@ export async function GET() {
         id: post.id,
         title: post.title,
         url: post.url,
+        author: post.author,
         excerpt: post.excerpt,
+        contentHtml: post.contentHtml,
+        imageUrl: post.imageUrl,
         publishedAt: post.publishedAt,
         wordCount: post.wordCount,
         source: {
+          id: post.source.id,
           name: post.source.name,
           siteUrl: post.source.siteUrl,
         },
@@ -79,7 +83,7 @@ export async function GET() {
         isSaved: savedPostLabels.has(post.id),
         bookmarkLabel: savedPostLabels.get(post.id) || null,
         isReposted: repostedPostIds.has(post.id),
-        isRead: true, // by definition
+        isRead: true,
         likesCount: post._count?.likes || 0,
         commentsCount: post._count?.comments || 0,
         repostsCount: post._count?.reposts || 0,

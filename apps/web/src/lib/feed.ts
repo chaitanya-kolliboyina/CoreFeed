@@ -12,6 +12,24 @@ export interface RankedPost extends Post {
   };
 }
 
+/**
+ * Smooth freshness curve that strongly rewards articles from the last 24-72 hours
+ * and gradually demotes older posts so stale archive content cannot dominate.
+ */
+export function computeRecencyScore(publishedAt: Date, now: Date = new Date()): number {
+  const hoursAge = Math.max(
+    0,
+    (now.getTime() - new Date(publishedAt).getTime()) / (1000 * 60 * 60)
+  );
+
+  // Exponential decay bonus: +140 at 0h, ~+95 at 24h, ~+44 at 72h, ~+12 at 7d
+  const freshnessBoost = 140 * Math.exp(-hoursAge / 60);
+  // Gentle long-tail age penalty for articles older than 14 days
+  const stalePenalty = hoursAge > 336 ? Math.min(200, (hoursAge - 336) * 0.25) : 0;
+
+  return freshnessBoost - stalePenalty;
+}
+
 export function rankPosts(
   posts: (Post & {
     source: Source;
@@ -32,25 +50,32 @@ export function rankPosts(
     .map((post) => {
       let score = 0;
 
-      // 1. Tag relevance (+50 points per matching interest tag)
-      const postTagIds = post.tags.map((pt) => pt.tagId);
-      const matchingTagsCount = postTagIds.filter((tagId) =>
-        userInterestTagIds.includes(tagId)
-      ).length;
-      score += matchingTagsCount * 50;
+      // 1. Freshness-first recency curve
+      score += computeRecencyScore(post.publishedAt, now);
 
-      // 2. Company subscription boost (+100 points if following this company/source)
+      // 2. Tag relevance (+45 points per matching interest tag, capped at 3)
+      const postTagIds = post.tags.map((pt) => pt.tagId);
+      const matchingTagsCount = Math.min(
+        3,
+        postTagIds.filter((tagId) => userInterestTagIds.includes(tagId)).length
+      );
+      score += matchingTagsCount * 45;
+
+      // 3. Company subscription boost (+85 points if following this company/source)
       if (followedSourceIds.includes(post.sourceId)) {
-        score += 100;
+        score += 85;
       }
 
-      // 3. Recency decay (-1 point per hour elapsed)
-      const hoursAge = (now.getTime() - new Date(post.publishedAt).getTime()) / (1000 * 60 * 60);
-      score -= Math.max(0, hoursAge);
+      // 4. Community engagement signal (capped so viral old posts don't bury new ones)
+      const engagement =
+        (post._count?.likes || 0) * 2 +
+        (post._count?.comments || 0) * 3 +
+        (post._count?.reposts || 0) * 2;
+      score += Math.min(35, engagement);
 
-      // 4. Read penalty (-100 points for read history)
+      // 5. Read penalty (-120 points for already-read articles)
       if (readPostIds.includes(post.id)) {
-        score -= 100;
+        score -= 120;
       }
 
       return {
@@ -73,7 +98,6 @@ export async function logReadAndAwardXP(userId: string, postId: string) {
   });
 
   if (existingRead) {
-    // Fetch current user details to return
     const user = await prisma.user.findUnique({ where: { id: userId } });
     return { success: false, reason: "Already read", user };
   }
@@ -90,7 +114,7 @@ export async function logReadAndAwardXP(userId: string, postId: string) {
   let newXp = user.xp + xpGained;
   let newLevel = user.level;
 
-  // Level up logic (100 XP per level)
+  // Level up logic (100 XP * level)
   while (newXp >= newLevel * 100) {
     newXp -= newLevel * 100;
     newLevel += 1;
@@ -101,7 +125,8 @@ export async function logReadAndAwardXP(userId: string, postId: string) {
   if (!user.lastReadDate) {
     newStreak = 1;
   } else {
-    const hoursSinceLastRead = (now.getTime() - user.lastReadDate.getTime()) / (1000 * 60 * 60);
+    const hoursSinceLastRead =
+      (now.getTime() - user.lastReadDate.getTime()) / (1000 * 60 * 60);
     const lastReadLocalDate = new Date(user.lastReadDate).toLocaleDateString();
     const nowLocalDate = now.toLocaleDateString();
 
@@ -116,9 +141,7 @@ export async function logReadAndAwardXP(userId: string, postId: string) {
 
   const newLongestStreak = Math.max(newStreak, user.longestStreak);
 
-  // Update user inside a transaction
   return await prisma.$transaction(async (tx) => {
-    // Log the read event
     await tx.readEvent.create({
       data: {
         userId,
@@ -130,7 +153,6 @@ export async function logReadAndAwardXP(userId: string, postId: string) {
       },
     });
 
-    // Log XP event
     await tx.xpEvent.create({
       data: {
         userId,
@@ -139,7 +161,6 @@ export async function logReadAndAwardXP(userId: string, postId: string) {
       },
     });
 
-    // Update user stats
     const updatedUser = await tx.user.update({
       where: { id: userId },
       data: {

@@ -6,8 +6,8 @@ import { Providers } from "./providers";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "CoreFeed",
-  description: "Gamified Engineering Blog Feed",
+  title: "CoreFeed — Engineering & Deep-Tech Reader",
+  description: "High-signal feed reader for software engineering, AI, semiconductors, and deep-tech research.",
 };
 
 export default function RootLayout({
@@ -16,11 +16,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} bg-neutral-950 text-white min-h-screen`}>
-        <Providers>
-          {children}
-        </Providers>
+    <html lang="en" className="dark">
+      <body className={`${inter.className} bg-[#0B0E14] text-slate-100 min-h-screen antialiased`}>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

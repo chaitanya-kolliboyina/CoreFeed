@@ -1,0 +1,247 @@
+import { prisma } from "@repo/db";
+
+const FEED_TIMEOUT_MS = 8_000;
+const CONCURRENCY = 6;
+const DEFAULT_MAX_AGE_DAYS = 30;
+const MAX_ITEMS_PER_FEED = 20;
+
+export interface ParsedFeedItem {
+  title: string;
+  url: string;
+  author: string | null;
+  publishedAt: Date;
+  excerpt: string;
+  contentHtml: string | null;
+  imageUrl: string | null;
+  wordCount: number;
+}
+
+function decodeXmlEntities(input: string): string {
+  return input
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+function extractTagContent(block: string, tagNames: string[]): string {
+  for (const tag of tagNames) {
+    const escaped = tag.replace(":", "\\:");
+    const regex = new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`, "i");
+    const match = block.match(regex);
+    if (match && match[1]) {
+      return decodeXmlEntities(match[1]).trim();
+    }
+  }
+  return "";
+}
+
+function extractAtomLink(block: string): string {
+  const altMatch = block.match(/<link[^>]+rel=["']alternate["'][^>]+href=["']([^"']+)["'][^>]*>/i)
+    || block.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']alternate["'][^>]*>/i);
+  if (altMatch?.[1]) return decodeXmlEntities(altMatch[1]).trim();
+
+  const hrefMatch = block.match(/<link[^>]+href=["']([^"']+)["'][^>]*>/i);
+  if (hrefMatch?.[1]) return decodeXmlEntities(hrefMatch[1]).trim();
+
+  return extractTagContent(block, ["link", "guid"]);
+}
+
+export function extractImageFromXml(block: string, htmlContent: string): string | null {
+  const attrPatterns = [
+    /<enclosure[^>]+url=["']([^"']+)["'][^>]*>/i,
+    /<media:content[^>]+url=["']([^"']+)["'][^>]*>/i,
+    /<media:thumbnail[^>]+url=["']([^"']+)["'][^>]*>/i,
+    /<itunes:image[^>]+href=["']([^"']+)["'][^>]*>/i,
+  ];
+
+  for (const pattern of attrPatterns) {
+    const match = block.match(pattern);
+    const url = match?.[1] ? decodeXmlEntities(match[1]).trim() : "";
+    if (url && /^https?:\/\//i.test(url) && !/\.mp3$|\.m4a$|\.mp4$/i.test(url)) {
+      return url;
+    }
+  }
+
+  if (htmlContent) {
+    const imgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
+    let match: RegExpExecArray | null;
+    while ((match = imgRegex.exec(htmlContent)) !== null) {
+      const candidate = decodeXmlEntities(match[1]).trim();
+      if (
+        candidate &&
+        /^https?:\/\//i.test(candidate) &&
+        !/pixel|tracker|beacon|1x1|gravatar|feedburner|stat\?/i.test(candidate)
+      ) {
+        return candidate;
+      }
+    }
+  }
+
+  return null;
+}
+
+function stripHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function parseFeedXml(xml: string, defaultAuthor: string): ParsedFeedItem[] {
+  const isAtom = /<entry[\s>]/i.test(xml) && !/<item[\s>]/i.test(xml);
+  const blockRegex = isAtom ? /<entry\b[^>]*>([\s\S]*?)<\/entry>/gi : /<item\b[^>]*>([\s\S]*?)<\/item>/gi;
+  const items: ParsedFeedItem[] = [];
+  let match: RegExpExecArray | null;
+
+  while ((match = blockRegex.exec(xml)) !== null && items.length < MAX_ITEMS_PER_FEED) {
+    const block = match[1];
+    const title = stripHtml(extractTagContent(block, ["title"]));
+    const url = isAtom
+      ? extractAtomLink(block)
+      : extractTagContent(block, ["link"]) || extractAtomLink(block);
+
+    if (!url || !/^https?:\/\//i.test(url)) continue;
+
+    const rawDate = extractTagContent(block, ["pubDate", "published", "updated", "dc:date"]);
+    const publishedAt = rawDate ? new Date(rawDate) : new Date();
+    if (Number.isNaN(publishedAt.getTime())) continue;
+
+    const rawHtml =
+      extractTagContent(block, ["content:encoded", "content", "description", "summary"]) || "";
+    const plainText = stripHtml(rawHtml);
+    const excerpt = plainText.slice(0, 280) + (plainText.length > 280 ? "..." : "");
+    const wordCount = plainText ? Math.max(80, plainText.split(/\s+/).length) : 250;
+    const author =
+      stripHtml(extractTagContent(block, ["dc:creator", "author", "name"])) || defaultAuthor;
+    const imageUrl = extractImageFromXml(block, rawHtml);
+
+    items.push({
+      title: title || "Untitled",
+      url,
+      author,
+      publishedAt,
+      excerpt,
+      contentHtml: rawHtml.length > 400 ? rawHtml : null,
+      imageUrl,
+      wordCount,
+    });
+  }
+
+  return items;
+}
+
+export interface LiveSyncResult {
+  sourcesChecked: number;
+  sourcesSucceeded: number;
+  postsCreated: number;
+  postsUpdated: number;
+  syncedAt: string;
+}
+
+export async function syncLiveFeeds(
+  maxAgeDays: number = DEFAULT_MAX_AGE_DAYS
+): Promise<LiveSyncResult> {
+  const sources = await prisma.source.findMany({
+    include: {
+      tags: true,
+    },
+  });
+
+  const now = new Date();
+  const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
+  let sourcesSucceeded = 0;
+  let postsCreated = 0;
+  let postsUpdated = 0;
+
+  async function syncSource(source: (typeof sources)[number]) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(source.feedUrl, {
+        signal: controller.signal,
+        headers: {
+          "User-Agent": "CoreFeedBot/1.0 (+https://corefeed.app)",
+          Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+        },
+        cache: "no-store",
+      });
+
+      if (!response.ok) return;
+      const xml = await response.text();
+      const parsedItems = parseFeedXml(xml, source.name);
+      sourcesSucceeded += 1;
+
+      for (const item of parsedItems) {
+        const ageMs = now.getTime() - item.publishedAt.getTime();
+        if (ageMs > maxAgeMs || ageMs < -48 * 60 * 60 * 1000) continue;
+
+        const existing = await prisma.post.findUnique({
+          where: { url: item.url },
+          select: { id: true, imageUrl: true },
+        });
+
+        if (existing) {
+          if (!existing.imageUrl && item.imageUrl) {
+            await prisma.post.update({
+              where: { id: existing.id },
+              data: { imageUrl: item.imageUrl },
+            });
+            postsUpdated += 1;
+          }
+          continue;
+        }
+
+        const created = await prisma.post.create({
+          data: {
+            sourceId: source.id,
+            title: item.title,
+            url: item.url,
+            author: item.author,
+            publishedAt: item.publishedAt,
+            excerpt: item.excerpt,
+            contentHtml: item.contentHtml,
+            imageUrl: item.imageUrl,
+            wordCount: item.wordCount,
+          },
+        });
+
+        if (source.tags.length > 0) {
+          await prisma.postTag.createMany({
+            data: source.tags.map((st) => ({
+              postId: created.id,
+              tagId: st.tagId,
+            })),
+            skipDuplicates: true,
+          });
+        }
+
+        postsCreated += 1;
+      }
+    } catch {
+      // Skip unreachable or slow feeds without failing the whole sync
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  for (let i = 0; i < sources.length; i += CONCURRENCY) {
+    const batch = sources.slice(i, i + CONCURRENCY);
+    await Promise.all(batch.map((src) => syncSource(src)));
+  }
+
+  return {
+    sourcesChecked: sources.length,
+    sourcesSucceeded,
+    postsCreated,
+    postsUpdated,
+    syncedAt: new Date().toISOString(),
+  };
+}

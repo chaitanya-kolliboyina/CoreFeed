@@ -7,7 +7,7 @@ export default async function RootPage() {
   const isLoggedIn = !!session?.user;
 
   return (
-    <main className="min-h-screen bg-[#0d1117] text-white overflow-x-hidden">
+    <main className="min-h-screen bg-[#0B0E14] text-slate-100 overflow-x-hidden">
       <LandingView isLoggedIn={isLoggedIn} />
     </main>
   );

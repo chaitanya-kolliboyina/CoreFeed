@@ -10,7 +10,6 @@ export default async function FeedPage() {
     redirect("/login");
   }
 
-  // Fetch current user stats for the sidebar
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
@@ -22,6 +21,12 @@ export default async function FeedPage() {
       level: true,
       currentStreak: true,
       longestStreak: true,
+      layoutDensity: true,
+      _count: {
+        select: {
+          interests: true,
+        },
+      },
     },
   });
 
@@ -29,9 +34,26 @@ export default async function FeedPage() {
     redirect("/login");
   }
 
+  // First-time users without topics are routed straight to onboarding
+  if (user._count.interests === 0) {
+    redirect("/onboarding");
+  }
+
   return (
-    <main className="min-h-screen bg-[#0d0f14] text-[#e2e8f0]">
-      <FeedView initialUser={user} />
+    <main className="min-h-screen bg-[#0B0E14] text-slate-100">
+      <FeedView
+        initialUser={{
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          image: user.image,
+          xp: user.xp,
+          level: user.level,
+          currentStreak: user.currentStreak,
+          longestStreak: user.longestStreak,
+          layoutDensity: user.layoutDensity,
+        }}
+      />
     </main>
   );
 }

@@ -2,8 +2,27 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+const STALE_MOCK_POST_URLS = [
+  'https://www.jpl.nasa.gov/news/mars-2026-rover',
+  'https://www.asml.com/en/news/quantum-dots',
+  'https://cerncourier.com/nuclear-materials-fusion',
+  'https://www.intel.com/research/silicon-photonics',
+  'https://www.technologyreview.com/crispr-diagnostics',
+  'https://www.spacex.com/starship-flight-profiles',
+  'https://www.nrel.gov/perovskite-efficiency',
+];
+
+const BROKEN_FEED_URLS = [
+  'https://www.asml.com/feed',
+  'https://www.spacex.com/feed',
+  'https://www.intel.com/content/www/us/en/research/intel-labs.feed.xml',
+  'https://www.uber.com/en-IN/blog/engineering/rss/',
+  'https://stripe.com/blog/engineering/rss',
+  'https://github.blog/category/engineering/feed/',
+];
+
 async function main() {
-  console.log('Seeding tags and sources...');
+  console.log('Seeding tags and verified live sources...');
 
   const tagsData = [
     { slug: 'frontend', label: 'Frontend' },
@@ -35,20 +54,53 @@ async function main() {
     tagsData.map((tag) =>
       prisma.tag.upsert({
         where: { slug: tag.slug },
-        update: {},
+        update: { label: tag.label },
         create: tag,
       })
     )
   );
-  console.log(`Created ${tags.length} tags.`);
+  console.log(`Synced ${tags.length} tags.`);
 
-  // 2. Sources (15 popular engineering blogs)
+  // Clean up old stale mock posts so only real freshly ingested articles appear
+  const stalePosts = await prisma.post.findMany({
+    where: { url: { in: STALE_MOCK_POST_URLS } },
+    select: { id: true },
+  });
+  if (stalePosts.length > 0) {
+    const staleIds = stalePosts.map((p) => p.id);
+    await prisma.$transaction([
+      prisma.postTag.deleteMany({ where: { postId: { in: staleIds } } }),
+      prisma.like.deleteMany({ where: { postId: { in: staleIds } } }),
+      prisma.comment.deleteMany({ where: { postId: { in: staleIds } } }),
+      prisma.repost.deleteMany({ where: { postId: { in: staleIds } } }),
+      prisma.save.deleteMany({ where: { postId: { in: staleIds } } }),
+      prisma.readEvent.deleteMany({ where: { postId: { in: staleIds } } }),
+      prisma.post.deleteMany({ where: { id: { in: staleIds } } }),
+    ]);
+    console.log(`Removed ${stalePosts.length} stale mock posts.`);
+  }
+
+  // Clean up broken placeholder sources that have no posts
+  const brokenSources = await prisma.source.findMany({
+    where: { feedUrl: { in: BROKEN_FEED_URLS } },
+    include: { _count: { select: { posts: true } } },
+  });
+  for (const broken of brokenSources) {
+    if (broken._count.posts === 0) {
+      await prisma.sourceTag.deleteMany({ where: { sourceId: broken.id } });
+      await prisma.userSource.deleteMany({ where: { sourceId: broken.id } });
+      await prisma.source.delete({ where: { id: broken.id } });
+      console.log(`Removed broken empty source: ${broken.name}`);
+    }
+  }
+
+  // Verified active engineering, AI, systems, semiconductor, space, nuclear & science RSS/Atom feeds
   const sourcesData = [
     {
       name: 'Cloudflare Blog',
       siteUrl: 'https://blog.cloudflare.com/',
       feedUrl: 'https://blog.cloudflare.com/rss/',
-      tags: ['backend', 'devops', 'system-design'],
+      tags: ['backend', 'devops', 'system-design', 'security'],
       hasFullFeed: true,
     },
     {
@@ -59,38 +111,17 @@ async function main() {
       hasFullFeed: true,
     },
     {
-      name: 'Uber Engineering',
-      siteUrl: 'https://www.uber.com/en-IN/blog/engineering/',
-      feedUrl: 'https://www.uber.com/en-IN/blog/engineering/rss/',
-      tags: ['backend', 'system-design', 'mobile'],
-      hasFullFeed: false, // mostly excerpts
-    },
-    {
-      name: 'Martin Fowler',
-      siteUrl: 'https://martinfowler.com/',
-      feedUrl: 'https://martinfowler.com/feed.atom',
-      tags: ['system-design', 'backend'],
-      hasFullFeed: true,
-    },
-    {
-      name: 'Overreacted (Dan Abramov)',
-      siteUrl: 'https://overreacted.io/',
-      feedUrl: 'https://overreacted.io/rss.xml',
-      tags: ['frontend', 'react'],
-      hasFullFeed: true,
-    },
-    {
       name: 'GitHub Engineering',
-      siteUrl: 'https://github.blog/category/engineering/',
-      feedUrl: 'https://github.blog/category/engineering/feed/',
-      tags: ['devops', 'backend'],
+      siteUrl: 'https://github.blog/engineering/',
+      feedUrl: 'https://github.blog/engineering/feed/',
+      tags: ['devops', 'backend', 'security', 'ai-ml'],
       hasFullFeed: true,
     },
     {
-      name: 'Discord Engineering',
-      siteUrl: 'https://discord.com/blog/categories/engineering',
+      name: 'Discord Blog',
+      siteUrl: 'https://discord.com/blog',
       feedUrl: 'https://discord.com/blog/rss.xml',
-      tags: ['backend', 'system-design'],
+      tags: ['backend', 'system-design', 'rust'],
       hasFullFeed: true,
     },
     {
@@ -118,7 +149,7 @@ async function main() {
       name: 'Vercel Blog',
       siteUrl: 'https://vercel.com/blog',
       feedUrl: 'https://vercel.com/atom',
-      tags: ['frontend', 'react', 'devops'],
+      tags: ['frontend', 'react', 'typescript', 'devops'],
       hasFullFeed: false,
     },
     {
@@ -129,11 +160,39 @@ async function main() {
       hasFullFeed: true,
     },
     {
-      name: 'Stripe Engineering',
-      siteUrl: 'https://stripe.com/blog/engineering',
-      feedUrl: 'https://stripe.com/blog/engineering/rss',
-      tags: ['backend', 'system-design'],
+      name: 'Stripe Blog',
+      siteUrl: 'https://stripe.com/blog',
+      feedUrl: 'https://stripe.com/blog/feed.rss',
+      tags: ['backend', 'system-design', 'databases'],
       hasFullFeed: false,
+    },
+    {
+      name: 'Martin Fowler',
+      siteUrl: 'https://martinfowler.com/',
+      feedUrl: 'https://martinfowler.com/feed.atom',
+      tags: ['system-design', 'backend'],
+      hasFullFeed: true,
+    },
+    {
+      name: 'Overreacted',
+      siteUrl: 'https://overreacted.io/',
+      feedUrl: 'https://overreacted.io/rss.xml',
+      tags: ['frontend', 'react', 'typescript'],
+      hasFullFeed: true,
+    },
+    {
+      name: 'Rust Blog',
+      siteUrl: 'https://blog.rust-lang.org/',
+      feedUrl: 'https://blog.rust-lang.org/feed.xml',
+      tags: ['rust', 'backend', 'system-design'],
+      hasFullFeed: true,
+    },
+    {
+      name: 'Dropbox Tech',
+      siteUrl: 'https://dropbox.tech/',
+      feedUrl: 'https://dropbox.tech/feed',
+      tags: ['backend', 'system-design', 'databases'],
+      hasFullFeed: true,
     },
     {
       name: 'Canva Engineering',
@@ -150,11 +209,39 @@ async function main() {
       hasFullFeed: true,
     },
     {
+      name: 'Hugging Face Blog',
+      siteUrl: 'https://huggingface.co/blog',
+      feedUrl: 'https://huggingface.co/blog/feed.xml',
+      tags: ['ai-ml', 'backend', 'system-design'],
+      hasFullFeed: true,
+    },
+    {
+      name: 'NVIDIA Developer Blog',
+      siteUrl: 'https://developer.nvidia.com/blog/',
+      feedUrl: 'https://developer.nvidia.com/blog/feed/',
+      tags: ['semiconductors', 'ai-ml', 'robotics'],
+      hasFullFeed: false,
+    },
+    {
+      name: 'Semiconductor Engineering',
+      siteUrl: 'https://semiengineering.com/',
+      feedUrl: 'https://semiengineering.com/feed/',
+      tags: ['semiconductors', 'material-science', 'system-design'],
+      hasFullFeed: false,
+    },
+    {
       name: 'NASA JPL News',
       siteUrl: 'https://www.jpl.nasa.gov/news',
       feedUrl: 'https://www.jpl.nasa.gov/feeds/news/',
       tags: ['astrophysics', 'aerospace', 'robotics'],
       hasFullFeed: true,
+    },
+    {
+      name: 'NASA News',
+      siteUrl: 'https://www.nasa.gov/',
+      feedUrl: 'https://www.nasa.gov/rss/dyn/breaking_news.rss',
+      tags: ['astrophysics', 'aerospace'],
+      hasFullFeed: false,
     },
     {
       name: 'CERN Courier',
@@ -164,31 +251,38 @@ async function main() {
       hasFullFeed: true,
     },
     {
-      name: 'ASML Insights',
-      siteUrl: 'https://www.asml.com/en/news/stories',
-      feedUrl: 'https://www.asml.com/feed', // mock feed URL for chip making
-      tags: ['semiconductors', 'material-science', 'robotics'],
-      hasFullFeed: false,
-    },
-    {
-      name: 'Intel Labs Research',
-      siteUrl: 'https://www.intel.com/content/www/us/en/research/intel-labs.html',
-      feedUrl: 'https://www.intel.com/content/www/us/en/research/intel-labs.feed.xml',
-      tags: ['semiconductors', 'quantum-computing', 'ai-ml'],
-      hasFullFeed: true,
-    },
-    {
       name: 'MIT Technology Review',
       siteUrl: 'https://www.technologyreview.com/',
       feedUrl: 'https://www.technologyreview.com/feed/',
-      tags: ['quantum-computing', 'bioengineering', 'renewable-energy'],
+      tags: ['quantum-computing', 'bioengineering', 'ai-ml', 'renewable-energy'],
       hasFullFeed: false,
     },
     {
-      name: 'SpaceX Mission Updates',
-      siteUrl: 'https://www.spacex.com/',
-      feedUrl: 'https://www.spacex.com/feed',
-      tags: ['aerospace', 'robotics', 'material-science'],
+      name: 'Quanta Magazine',
+      siteUrl: 'https://www.quantamagazine.org/',
+      feedUrl: 'https://www.quantamagazine.org/feed/',
+      tags: ['quantum-computing', 'astrophysics', 'bioengineering', 'nuclear-engineering'],
+      hasFullFeed: false,
+    },
+    {
+      name: 'IEEE Spectrum',
+      siteUrl: 'https://spectrum.ieee.org/',
+      feedUrl: 'https://spectrum.ieee.org/feeds/feed.rss',
+      tags: ['semiconductors', 'robotics', 'renewable-energy', 'aerospace', 'nuclear-engineering'],
+      hasFullFeed: false,
+    },
+    {
+      name: 'Ars Technica',
+      siteUrl: 'https://arstechnica.com/',
+      feedUrl: 'https://feeds.arstechnica.com/arstechnica/index',
+      tags: ['semiconductors', 'aerospace', 'security', 'ai-ml'],
+      hasFullFeed: false,
+    },
+    {
+      name: 'CleanTechnica',
+      siteUrl: 'https://cleantechnica.com/',
+      feedUrl: 'https://cleantechnica.com/feed/',
+      tags: ['renewable-energy', 'material-science', 'chemical-engineering'],
       hasFullFeed: false,
     },
     {
@@ -197,122 +291,40 @@ async function main() {
       feedUrl: 'https://www.nrel.gov/news/press/press.xml',
       tags: ['renewable-energy', 'chemical-engineering', 'civil-structural'],
       hasFullFeed: true,
-    }
+    },
   ];
 
   for (const src of sourcesData) {
     const { tags: srcTags, ...srcData } = src;
-    
-    // Connect existing tags
-    const tagConnects = srcTags.map((slug) => ({
-      tag: { connect: { slug } }
-    }));
 
-    await prisma.source.upsert({
+    const existing = await prisma.source.findUnique({
       where: { feedUrl: src.feedUrl },
-      update: {},
-      create: {
-        ...srcData,
-        tags: {
-          create: tagConnects,
+    });
+
+    if (!existing) {
+      await prisma.source.create({
+        data: {
+          ...srcData,
+          tags: {
+            create: srcTags.map((slug) => ({
+              tag: { connect: { slug } },
+            })),
+          },
         },
-      },
-    });
-  }
-
-  console.log(`Created ${sourcesData.length} sources.`);
-
-  // 3. Seed Mock Posts
-  console.log('Seeding mock posts...');
-  const allSources = await prisma.source.findMany();
-  const allTags = await prisma.tag.findMany();
-
-  const mockPosts = [
-    {
-      title: "Mars 2026: Designing the Next Generation of Exploration Rovers",
-      url: "https://www.jpl.nasa.gov/news/mars-2026-rover",
-      excerpt: "JPL engineers discuss the mechanical, computational, and scientific architecture behind the next Mars exploration payload, focusing on autonomous robotics and navigation.",
-      wordCount: 1200,
-      sourceName: "NASA JPL News",
-      tagSlugs: ["astrophysics", "aerospace", "robotics"]
-    },
-    {
-      title: "Exploring the Limits of Silicon: Quantum Dot Integration in Cleanrooms",
-      url: "https://www.asml.com/en/news/quantum-dots",
-      excerpt: "ASML insights into lithography improvements for quantum dot integration on standard CMOS wafers, paving the way for hybrid semiconductor quantum devices.",
-      wordCount: 1500,
-      sourceName: "ASML Insights",
-      tagSlugs: ["semiconductors", "material-science", "quantum-computing"]
-    },
-    {
-      title: "Fission vs Fusion: Nuclear Materials Under Extreme Neutron Irradiation",
-      url: "https://cerncourier.com/nuclear-materials-fusion",
-      excerpt: "A deep dive into structural damage modeling for reactor walls under high neutron fluxes, contrasting magnetic confinement fusion with standard heavy-water fission reactors.",
-      wordCount: 2200,
-      sourceName: "CERN Courier",
-      tagSlugs: ["nuclear-engineering", "material-science"]
-    },
-    {
-      title: "Silicon Photonics: Accelerating Chip-to-Chip Interconnects in Datacenters",
-      url: "https://www.intel.com/research/silicon-photonics",
-      excerpt: "Intel Labs demonstrates sub-picojoule-per-bit optical links integrated directly onto multi-chip modules, bypassing copper bandwidth bottlenecks.",
-      wordCount: 950,
-      sourceName: "Intel Labs Research",
-      tagSlugs: ["semiconductors", "system-design"]
-    },
-    {
-      title: "CRISPR-Cas12 Diagnostics: Engineering Programmable Nucleic Acid Detectors",
-      url: "https://www.technologyreview.com/crispr-diagnostics",
-      excerpt: "Recent advances in biological engineering utilize Cas12 and Cas13 endonucleases for rapid, paper-strip-based diagnostic sensing of viral pathogens.",
-      wordCount: 1800,
-      sourceName: "MIT Technology Review",
-      tagSlugs: ["bioengineering"]
-    },
-    {
-      title: "Aerodynamic Optimization of Starship Flight profiles during Landing",
-      url: "https://www.spacex.com/starship-flight-profiles",
-      excerpt: "SpaceX guidance controllers discuss the belly-flop maneuver and supersonic retropropulsion equations used to land heavy launch vehicles in thin atmospheres.",
-      wordCount: 1400,
-      sourceName: "SpaceX Mission Updates",
-      tagSlugs: ["aerospace", "robotics"]
-    },
-    {
-      title: "Solid-State Perovskite Solar Cells: Maximizing Solar Conversion Efficiency",
-      url: "https://www.nrel.gov/perovskite-efficiency",
-      excerpt: "NREL researchers catalog materials modifications to lead-halide perovskite structures to prevent thermal degradation under prolonged solar illumination.",
-      wordCount: 1600,
-      sourceName: "NREL Energy Research",
-      tagSlugs: ["renewable-energy", "chemical-engineering"]
+      });
+    } else {
+      await prisma.source.update({
+        where: { id: existing.id },
+        data: {
+          name: srcData.name,
+          siteUrl: srcData.siteUrl,
+          hasFullFeed: srcData.hasFullFeed,
+        },
+      });
     }
-  ];
-
-  for (const post of mockPosts) {
-    const source = allSources.find((s) => s.name === post.sourceName);
-    if (!source) continue;
-
-    // Connect tags
-    const matchedTags = allTags.filter((t) => post.tagSlugs.includes(t.slug));
-    const tagCreates = matchedTags.map((tag) => ({
-      tag: { connect: { id: tag.id } }
-    }));
-
-    await prisma.post.upsert({
-      where: { url: post.url },
-      update: {},
-      create: {
-        title: post.title,
-        url: post.url,
-        excerpt: post.excerpt,
-        wordCount: post.wordCount,
-        publishedAt: new Date(),
-        sourceId: source.id,
-        tags: {
-          create: tagCreates
-        }
-      }
-    });
   }
-  console.log(`Seeded ${mockPosts.length} mock posts.`);
+
+  console.log(`Synced ${sourcesData.length} verified live sources.`);
   console.log('Seeding finished.');
 }
 

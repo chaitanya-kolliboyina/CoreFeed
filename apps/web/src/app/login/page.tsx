@@ -1,34 +1,42 @@
 "use client";
 
+import Link from "next/link";
 import { signIn } from "next-auth/react";
+import { ArrowLeft, Sparkles, Terminal } from "lucide-react";
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen bg-neutral-950 flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Background ambient glows */}
-      <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] rounded-full bg-violet-600/10 blur-[120px]" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] rounded-full bg-blue-600/10 blur-[120px]" />
+    <div className="min-h-screen bg-[#0B0E14] flex flex-col items-center justify-center p-4 relative overflow-hidden">
+      {/* Subtle top-left home return */}
+      <Link
+        href="/"
+        className="absolute top-6 left-6 inline-flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-white transition-colors"
+      >
+        <ArrowLeft className="w-3.5 h-3.5" />
+        Back to home
+      </Link>
 
-      <div className="relative max-w-md w-full backdrop-blur-xl bg-white/[0.02] border border-white/[0.05] p-8 rounded-3xl shadow-2xl flex flex-col items-center">
-        <div className="w-16 h-16 bg-white/10 rounded-2xl flex items-center justify-center mb-6 border border-white/10">
-          <span className="text-2xl font-bold text-white">CF</span>
+      {/* Ambient background accent */}
+      <div className="pointer-events-none absolute top-[-20%] left-1/2 -translate-x-1/2 w-[560px] h-[360px] rounded-full bg-indigo-600/10 blur-[120px]" />
+
+      <div className="relative max-w-md w-full bg-[#12161F] border border-[#1E2430] p-8 rounded-2xl shadow-2xl flex flex-col items-center">
+        <div className="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center mb-5">
+          <Terminal className="w-6 h-6 text-indigo-400" />
         </div>
 
-        <h1 className="text-3xl font-extrabold text-white tracking-tight mb-2">Welcome to CoreFeed</h1>
-        <p className="text-neutral-400 text-sm text-center mb-8">
-          The gamified engineering blog feed. Stay updated, earn XP, and build your reading streak.
+        <h1 className="text-2xl font-bold text-white tracking-tight mb-1.5">
+          Sign in to CoreFeed
+        </h1>
+        <p className="text-slate-400 text-sm text-center mb-7">
+          Curated engineering blogs &amp; deep-tech research, ranked by freshness and relevance.
         </p>
 
-        <div className="w-full space-y-3">
+        <div className="w-full space-y-2.5">
           <button
-            onClick={() => signIn("github", { callbackUrl: "/" })}
-            className="w-full flex items-center justify-center gap-3 py-3.5 px-4 rounded-xl font-medium bg-white text-black hover:bg-neutral-200 transition-all shadow-lg"
+            onClick={() => signIn("github", { callbackUrl: "/feed" })}
+            className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl text-sm font-semibold bg-white text-slate-950 hover:bg-slate-200 transition-colors"
           >
-            <svg
-              className="w-5 h-5 fill-current"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
+            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -39,36 +47,41 @@ export default function LoginPage() {
           </button>
 
           <button
-            onClick={() => signIn("google", { callbackUrl: "/" })}
-            className="w-full flex items-center justify-center gap-3 py-3.5 px-4 rounded-xl font-medium bg-neutral-900 border border-neutral-800 text-white hover:bg-neutral-800 hover:border-neutral-700 transition-all"
+            onClick={() => signIn("google", { callbackUrl: "/feed" })}
+            className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl text-sm font-semibold bg-[#181D29] border border-[#252C3B] text-white hover:bg-[#1E2433] transition-colors"
           >
-            <svg
-              className="w-5 h-5 fill-current"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
+            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-6.887 4.114-4.807 0-8.665-3.87-8.665-8.63 0-4.757 3.858-8.63 8.665-8.63 2.14 0 3.996.793 5.4 2.115l3.107-3.107C17.997 1.411 15.35 0 12.24 0 6.136 0 1.14 4.966 1.14 11.02c0 6.052 4.996 11.018 11.1 11.018 6.368 0 10.63-4.476 10.63-10.823 0-.73-.08-1.409-.226-1.93H12.24z" />
             </svg>
             Continue with Google
           </button>
 
-          <div className="relative flex py-2 items-center">
-            <div className="flex-grow border-t border-neutral-800"></div>
-            <span className="flex-shrink mx-4 text-neutral-500 text-xs uppercase">or</span>
-            <div className="flex-grow border-t border-neutral-800"></div>
+          <div className="relative flex py-2.5 items-center">
+            <div className="flex-grow border-t border-[#1E2430]" />
+            <span className="flex-shrink mx-3 text-slate-500 text-[11px] uppercase tracking-wider">
+              instant access
+            </span>
+            <div className="flex-grow border-t border-[#1E2430]" />
           </div>
 
           <button
-            onClick={() => signIn("credentials", { email: "sandbox@example.com", name: "Dev Sandbox", callbackUrl: "/" })}
-            className="w-full flex items-center justify-center gap-3 py-3.5 px-4 rounded-xl font-medium bg-indigo-950/40 border border-indigo-900/60 text-indigo-200 hover:bg-indigo-900/40 hover:border-indigo-800 transition-all"
+            onClick={() =>
+              signIn("credentials", {
+                email: "sandbox@example.com",
+                name: "Dev Sandbox",
+                callbackUrl: "/feed",
+              })
+            }
+            className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25 hover:text-white transition-colors"
           >
+            <Sparkles className="w-4 h-4" />
             Enter Dev Sandbox
           </button>
         </div>
 
-        <span className="text-xs text-neutral-500 mt-8">
-          By signing in, you agree to our Terms and Privacy Policy.
-        </span>
+        <p className="text-[11px] text-slate-500 mt-6 text-center">
+          New accounts pick topics once, then go straight into their feed.
+        </p>
       </div>
     </div>
   );
