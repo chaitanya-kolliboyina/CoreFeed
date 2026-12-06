@@ -1,0 +1,25 @@
+{
+  "corefeed-pre-push-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/pre-push-guard.mjs",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  },
+  "corefeed-stop-doc-guard": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/stop-check.mjs",
+        "timeout": 15
+      }
+    ]
+  }
+}

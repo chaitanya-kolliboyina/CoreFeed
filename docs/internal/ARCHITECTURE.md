@@ -19,7 +19,11 @@ CoreFeed/
 ├── apps/extension/               # Manifest V3 Chrome/Edge/Brave New-Tab launcher extension
 ├── packages/db/                  # Prisma schema, Neon client Proxy, taxonomy.ts, classifier.ts, seed.ts
 ├── packages/ingest/              # Full CLI RSS + Readability ingestion worker (GitHub Actions)
+├── scripts/                      # Automated verify-all.sh (tests + typecheck + IP/SW hygiene)
+├── .agents/                      # Antigravity lifecycle hooks (pre-push & stop doc guards)
+├── .githooks/                    # Git pre-push enforcement hook (pnpm run hooks:install)
 ├── docs/internal/                # Private IP specs, architecture docs, devlog & runbooks
+├── AGENTS.md / CLAUDE.md         # Canonical AI-agent rules & mandatory pre-push workflow
 └── CHANGELOG.md                  # Public semantic-versioned release notes
 ```
 

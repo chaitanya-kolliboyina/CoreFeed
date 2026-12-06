@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+cd "$ROOT_DIR"
+
+echo "🔒 Running CoreFeed pre-push gate..."
+
+# 1. Verify docs/internal/DEVLOG.md is updated whenever apps/ or packages/ code changes
+DIFF_FILES="$(git diff --name-only origin/main..HEAD 2>/dev/null || git show --pretty='' --name-only HEAD)"
+if echo "$DIFF_FILES" | grep -qE '^(apps|packages)/'; then
+  if ! echo "$DIFF_FILES" | grep -qx 'docs/internal/DEVLOG.md'; then
+    echo "❌ Push blocked: code under apps/ or packages/ changed, but docs/internal/DEVLOG.md was not updated."
+    echo "   Update docs/internal/DEVLOG.md (and ARCHITECTURE.md / CHANGELOG.md / releases.ts if applicable) before pushing."
+    exit 1
+  fi
+fi
+
+# 2. Run automated verification suite (unit tests + typecheck + IP & SW hygiene)
+bash ./scripts/verify-all.sh
+
+echo "✅ Pre-push gate passed."

@@ -6,6 +6,13 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-07 — Agentic Workflow, README, AGENTS.md / CLAUDE.md & Pre-Push Hooks
+* **README & Agent Charters**: Replaced legacy `README.md` with accurate documentation covering all 20 domains, auth, PWA, extension, and verification commands. Added canonical `AGENTS.md` and `CLAUDE.md` defining monorepo architecture, IP boundaries, ES5/SW/Prisma invariants, and mandatory pre-push checks.
+* **Verification Script & Hooks**:
+  * Added `scripts/verify-all.sh` (`pnpm run verify`): runs offline Vitest suites (`test:unit`), TypeScript typecheck (`typecheck`), IP leak & `docs/internal` import scans, `sw.js` chunk-caching safety check, and Manifest V3 extension icon validation.
+  * Added Antigravity hooks (`.agents/hooks.json`, `.agents/hooks/pre-push-guard.mjs`, `.agents/hooks/stop-check.mjs`) enforcing `docs/internal/DEVLOG.md` updates and `scripts/verify-all.sh` on `git push` and reminding on uncommitted code changes at stop.
+  * Added Git hook `.githooks/pre-push` (`pnpm run hooks:install`) so terminal, Claude Code, and IDE pushes all enforce the same gate.
+
 ### 2026-12-07 — v1.1.1 (Service Worker Hydration Fix + Production Email/Password & OAuth Auth)
 * **Hydration Error Postmortem (`Expected server HTML to contain a matching <div> in <header>`)**:
   * *Root Cause*: `apps/web/public/sw.js` (`v1`) previously cached `/_next/static/*` with stale-while-revalidate. In `next dev`, chunk URLs are unhashed (`/_next/static/chunks/app/feed/page.js`), so the browser hydrated freshly rendered SSR HTML against a stale cached JS bundle.
