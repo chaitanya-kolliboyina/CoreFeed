@@ -64,6 +64,7 @@ CoreFeed/
 | `/api/onboarding` | POST | Save `coreTags`, `learningTags` (`UserTag.intent`), and `dailyGoal` |
 | `/api/explore` | GET | Public read-only live technical feed (`vertical`, `region`, `search`, `cursor`, omits `contentHtml`) |
 | `/api/explore/[id]` | GET | Public lazy-loaded full cleaned article HTML for zero-login Reader Drawer |
+| `/api/explore/[id]/related` | GET | Public Temporal Lineage (Newer Updates, Foundational Predecessors, Cross-Domain Bridges) |
 | `/api/feed` | GET | Ranked & filtered feed (`tab`, `focus`, `domain`, `region`, `sourceId`, `folder`, `search`, `sort`, `seed`, `hideRead`, `cursor`) |
 | `/api/highlights` | GET/POST | List/search Engineering Notebook highlights or save passage quote + note (`+10–15 XP`) |
 | `/api/highlights/[id]` | DELETE | Remove a saved highlight |

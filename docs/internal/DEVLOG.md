@@ -6,6 +6,15 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-11 — v1.4.0 (High-Velocity Ingestion Scale + Temporal Article Lineage: Newer Updates & Foundational Predecessors)
+* **Ingestion Scale & Velocity Overhaul**:
+  * Identified why the corpus felt limited: `MAX_ITEMS_PER_FEED=12`, `DEFAULT_MAX_AGE_DAYS=30`, 2-hour cron cadence, and all 7 `rss.arxiv.org` endpoints returning `0` items on quiet/weekend windows.
+  * Replaced all 7 arXiv sources with 24/7 `export.arxiv.org/api/query` feeds and added **16 live-verified high-velocity technical, release & preprint feeds** (*Hacker News Top Tech 100+ pts, vLLM Releases, PyTorch Releases, Hugging Face Transformers Releases, Ollama Releases, LWN.net, Phoronix, bioRxiv Bioengineering/Bioinformatics/Neuroscience, ByteByteGo, Pragmatic Engineer, CNCF, Kubernetes, LLVM, Go Blog*) — bringing CoreFeed to **116 live-verified global sources**.
+  * Increased `packages/ingest/index.ts` & `apps/web/src/lib/ingest.ts` to `90-day` freshness window (so foundational predecessors exist in Neon DB), `25/20` items per feed, `12` concurrency, and upgraded `.github/workflows/ingest.yml` to **hourly (`0 * * * *`)**.
+* **Temporal Article Lineage (`attention.ts`, `/api/posts/[id]/related`, `/api/explore/[id]/related`, `ReaderDrawer.tsx`, `GuestReaderDrawer.tsx`)**:
+  * Added time-invariant `computeLineageSimilarity` (TF-IDF cosine + tag overlap + shared title entities + same-source continuity) and dual-pool topic+bridge candidate retrieval across the full DB history.
+  * Upgraded both authenticated & guest Reader Drawers with **Article Timeline & Connected Reading**: **↑ Newer Updates & Follow-Ups** (`+Xd newer`), **↓ Predecessors & Foundational Context** (`Xd earlier`), **⇄ Cross-Domain Bridges**, and an interactive **Reading Trail Back-Button** for seamless jumping along a topic's evolution.
+
 ### 2026-12-11 — v1.3.0 (Editorial Brand Redesign, Paper/Obsidian Dual Theme, 5 Flagship Verticals & Zero-Login Live Reading)
 * **Brand & Visual Identity Overhaul**:
   * Replaced all `Terminal` (`>_`) icons across `/`, `/explore`, `/feed`, `/login`, `/onboarding`, `/changelog`, PWA icons (`180/192/512px`), and MV3 extension icons (`16/48/128px`) with bespoke geometric `CoreFeedMark` (`apps/web/src/components/BrandMark.tsx`).

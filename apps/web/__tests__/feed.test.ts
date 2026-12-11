@@ -7,6 +7,7 @@ import {
   computeNextStreak,
 } from "../src/lib/feed";
 import { evaluateContentSignal } from "../src/lib/contentSignal";
+import { getRelatedArticles } from "../src/lib/attention";
 import { parseFeedXml, extractImageFromXml } from "../src/lib/ingest";
 import type { Source } from "@repo/db";
 
@@ -240,6 +241,32 @@ describe("Feed Ranking Algorithm & Career Resilience", () => {
     const popular = rankPopularPosts(posts);
     const sameBlogInTop8 = popular.slice(0, 8).filter((p) => p.sourceId === "same-blog").length;
     expect(sameBlogInTop8).toBe(1);
+  });
+
+  it("should split related articles into Newer Updates vs Foundational Predecessors chronologically", () => {
+    const t0 = new Date("2026-11-15T12:00:00Z");
+    const anchor = {
+      ...createMockPost("anchor", t0, ["llm-inference"], "vllm"),
+      title: "vLLM PagedAttention Memory Scheduling Deep Dive",
+      termVector: { vllm: 0.6, pagedattention: 0.6, kv_cache: 0.5 },
+    };
+    const newerUpdate = {
+      ...createMockPost("update-1", new Date("2026-12-01T12:00:00Z"), ["llm-inference"], "vllm"),
+      title: "vLLM PagedAttention v2 Benchmark and FP8 KV Cache Update",
+      termVector: { vllm: 0.6, pagedattention: 0.55, kv_cache: 0.55 },
+    };
+    const predecessor = {
+      ...createMockPost("pred-1", new Date("2026-10-20T12:00:00Z"), ["llm-inference"], "vllm"),
+      title: "Understanding KV Cache Bottlenecks Before PagedAttention",
+      wordCount: 1400,
+      termVector: { kv_cache: 0.65, pagedattention: 0.5, vllm: 0.45 },
+    };
+
+    const result = getRelatedArticles(anchor, [newerUpdate, predecessor], 4, new Date("2026-12-10T00:00:00Z"));
+    expect(result.newerUpdates.map((p) => p.id)).toContain("update-1");
+    expect(result.newerUpdates[0].deltaDays).toBeGreaterThanOrEqual(15);
+    expect(result.predecessors.map((p) => p.id)).toContain("pred-1");
+    expect(result.predecessors[0].deltaDays).toBeGreaterThanOrEqual(25);
   });
 });
 

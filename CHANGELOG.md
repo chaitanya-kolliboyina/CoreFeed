@@ -7,6 +7,17 @@ This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a C
 
 ---
 
+## [1.4.0] - 2026-12-11
+
+### Added
+- **Article Timeline Inside the Reader (Newer Updates & Foundational Predecessors)**: Finish any article and jump forward to **Newer Updates & Follow-Ups** (`+Xd newer`) to see what shipped next, or step backward to **Predecessors & Foundational Context** (`Xd earlier`) to deepen your understanding — complete with a Reading Trail back button in both the workspace and zero-login Reading Room.
+- **16 High-Velocity Engineering, Release & Preprint Feeds + Live 24/7 arXiv**: Added Hacker News Top Tech (100+ pts), vLLM/PyTorch/Transformers/Ollama releases, LWN.net, Phoronix, bioRxiv (Bioengineering, Bioinformatics, Neuroscience), ByteByteGo, Pragmatic Engineer, CNCF, Kubernetes, LLVM, Go Blog, and live 24/7 arXiv API feeds (**116 verified sources total**).
+
+### Improved
+- **Faster Hourly Updates & Deeper 90-Day Technical Archive**: Upgraded automated ingestion to run hourly with higher per-source volume and a 90-day archive window so fast-moving practitioners stay current while maintaining rich foundational context.
+
+---
+
 ## [1.3.0] - 2026-12-11
 
 ### Added

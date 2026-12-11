@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import {
+  ArrowDownLeft,
+  ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   Bookmark,
   Brain,
   Check,
@@ -82,10 +85,12 @@ export default function ReaderDrawer({
   const [highlightNote, setHighlightNote] = useState("");
   const [savingHighlight, setSavingHighlight] = useState(false);
 
-  // Attention-based related articles (continuations + cross-domain bridges)
-  const [continuations, setContinuations] = useState<PostItem[]>([]);
+  // Temporal lineage & attention-based related articles (Newer Updates, Predecessors, Bridges)
+  const [newerUpdates, setNewerUpdates] = useState<PostItem[]>([]);
+  const [predecessors, setPredecessors] = useState<PostItem[]>([]);
   const [bridges, setBridges] = useState<PostItem[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
+  const [readingTrail, setReadingTrail] = useState<PostItem[]>([]);
 
   useEffect(() => {
     if (!post) return;
@@ -129,7 +134,8 @@ export default function ReaderDrawer({
         }
         if (relatedRes?.ok && !cancelled) {
           const rel = await relatedRes.json();
-          setContinuations(rel.continuations || []);
+          setNewerUpdates(rel.newerUpdates || []);
+          setPredecessors(rel.predecessors || []);
           setBridges(rel.bridges || []);
         }
         if (highlightsRes?.ok && !cancelled) {
@@ -164,6 +170,25 @@ export default function ReaderDrawer({
   }, [focusComments, post]);
 
   if (!post) return null;
+
+  const handleJumpToRelated = (target: PostItem) => {
+    if (post) {
+      setReadingTrail((prev) => [...prev.slice(-6), post]);
+    }
+    onSelectRelatedPost(target);
+  };
+
+  const handleGoBackInTrail = () => {
+    if (readingTrail.length === 0) return;
+    const prevPost = readingTrail[readingTrail.length - 1];
+    setReadingTrail((prev) => prev.slice(0, -1));
+    onSelectRelatedPost(prevPost);
+  };
+
+  const handleCloseDrawer = () => {
+    setReadingTrail([]);
+    onClose();
+  };
 
   const showXp = (msg: string) => {
     setXpToast(msg);
@@ -292,7 +317,7 @@ export default function ReaderDrawer({
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={handleCloseDrawer}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -327,7 +352,7 @@ export default function ReaderDrawer({
             </a>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseDrawer}
               aria-label="Close reader"
               className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
             >
@@ -338,6 +363,19 @@ export default function ReaderDrawer({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+          {readingTrail.length > 0 && (
+            <button
+              type="button"
+              onClick={handleGoBackInTrail}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-400 hover:text-teal-300 bg-teal-500/10 border border-teal-500/20 px-3 py-1.5 rounded-lg transition-colors max-w-full"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 flex-shrink-0" />
+              <span className="truncate">
+                Back to: {readingTrail[readingTrail.length - 1].title}
+              </span>
+            </button>
+          )}
+
           {xpToast && (
             <div className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2">
               <Sparkles className="w-4 h-4" />
@@ -725,45 +763,94 @@ export default function ReaderDrawer({
             </div>
           </section>
 
-          {/* Recommended Follow-Ups & Adjacent Fields */}
-          <section className="space-y-4 pt-2 border-t border-[#1E2430]">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-              <GitBranch className="w-3.5 h-3.5 text-indigo-400" />
-              Continue Reading
+          {/* Temporal Article Lineage: Newer Updates ↑, Predecessors ↓, Cross-Domain Bridges ⇄ */}
+          <section className="space-y-4 pt-3 border-t border-[#1E2430]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                <GitBranch className="w-3.5 h-3.5 text-teal-400" />
+                Article Timeline &amp; Connected Reading
+              </div>
+              <span className="text-[10px] text-slate-500 hidden sm:inline">
+                Forward for updates · Back for foundations
+              </span>
             </div>
 
             {relatedLoading ? (
               <div className="flex justify-center py-4">
-                <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-teal-500 border-t-transparent rounded-full animate-spin" />
               </div>
-            ) : continuations.length === 0 && bridges.length === 0 ? (
+            ) : newerUpdates.length === 0 && predecessors.length === 0 && bridges.length === 0 ? (
               <p className="text-xs text-slate-500">
-                Sync more feeds to discover recommended follow-up reads for this article.
+                No linked updates or predecessors found yet — sync more feeds to expand this topic timeline.
               </p>
             ) : (
-              <div className="space-y-4">
-                {continuations.length > 0 && (
+              <div className="space-y-5">
+                {newerUpdates.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-[11px] font-semibold text-indigo-300">
-                      Related Follow-Ups
+                    <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-300">
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                      Newer Updates &amp; Follow-Ups (What Happened Next)
                     </p>
                     <div className="grid grid-cols-1 gap-2">
-                      {continuations.map((rel) => (
+                      {newerUpdates.map((rel) => (
                         <button
                           key={rel.id}
                           type="button"
-                          onClick={() => onSelectRelatedPost(rel)}
-                          className="text-left bg-[#0B0E14] border border-[#1E2430] hover:border-indigo-500/50 rounded-xl p-3.5 flex items-center justify-between gap-3 transition-colors group"
+                          onClick={() => handleJumpToRelated(rel)}
+                          className="text-left bg-[#0B0E14] border border-teal-500/25 hover:border-teal-400/60 rounded-xl p-3.5 flex items-center justify-between gap-3 transition-colors group"
                         >
                           <div className="min-w-0">
-                            <p className="text-[11px] text-slate-400">
-                              {rel.source.name} · {formatRelativeTime(rel.publishedAt)}
-                            </p>
-                            <p className="text-xs font-semibold text-slate-200 group-hover:text-indigo-300 line-clamp-1 mt-0.5">
+                            <div className="flex items-center flex-wrap gap-2 text-[11px] text-slate-400">
+                              <span className="text-[10px] font-semibold text-teal-300 bg-teal-500/15 px-1.5 py-0.5 rounded">
+                                {rel.deltaDays && rel.deltaDays > 0
+                                  ? `+${rel.deltaDays}d newer`
+                                  : "Newer"}
+                              </span>
+                              <span>
+                                {rel.source.name} · {formatRelativeTime(rel.publishedAt)}
+                              </span>
+                            </div>
+                            <p className="text-xs font-semibold text-slate-200 group-hover:text-teal-300 line-clamp-2 mt-1">
                               {rel.title}
                             </p>
                           </div>
-                          <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-indigo-400 flex-shrink-0" />
+                          <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-teal-400 flex-shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {predecessors.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
+                      <ArrowDownLeft className="w-3.5 h-3.5" />
+                      Predecessors &amp; Foundational Context (Read Earlier Background)
+                    </p>
+                    <div className="grid grid-cols-1 gap-2">
+                      {predecessors.map((rel) => (
+                        <button
+                          key={rel.id}
+                          type="button"
+                          onClick={() => handleJumpToRelated(rel)}
+                          className="text-left bg-[#0B0E14] border border-amber-500/20 hover:border-amber-400/55 rounded-xl p-3.5 flex items-center justify-between gap-3 transition-colors group"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center flex-wrap gap-2 text-[11px] text-slate-400">
+                              <span className="text-[10px] font-semibold text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">
+                                {rel.deltaDays && rel.deltaDays > 0
+                                  ? `${rel.deltaDays}d earlier`
+                                  : "Earlier"}
+                              </span>
+                              <span>
+                                {rel.source.name} · {formatRelativeTime(rel.publishedAt)}
+                              </span>
+                            </div>
+                            <p className="text-xs font-semibold text-slate-200 group-hover:text-amber-300 line-clamp-2 mt-1">
+                              {rel.title}
+                            </p>
+                          </div>
+                          <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 flex-shrink-0" />
                         </button>
                       ))}
                     </div>
@@ -773,14 +860,14 @@ export default function ReaderDrawer({
                 {bridges.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-[11px] font-semibold text-emerald-300">
-                      Explore Adjacent Fields
+                      Cross-Domain Bridges (Adjacent Disciplines)
                     </p>
                     <div className="grid grid-cols-1 gap-2">
                       {bridges.map((rel) => (
                         <button
                           key={rel.id}
                           type="button"
-                          onClick={() => onSelectRelatedPost(rel)}
+                          onClick={() => handleJumpToRelated(rel)}
                           className="text-left bg-[#0B0E14] border border-[#1E2430] hover:border-emerald-500/50 rounded-xl p-3.5 flex items-center justify-between gap-3 transition-colors group"
                         >
                           <div className="min-w-0">

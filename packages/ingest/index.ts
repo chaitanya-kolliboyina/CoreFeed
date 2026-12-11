@@ -8,10 +8,10 @@ import {
   generateReflectionPrompt,
 } from '@repo/db';
 
-export const DEFAULT_MAX_AGE_DAYS = 30;
+export const DEFAULT_MAX_AGE_DAYS = 90;
 const FEED_TIMEOUT_MS = 10_000;
-const CONCURRENCY = 8;
-const MAX_ITEMS_PER_FEED = 12;
+const CONCURRENCY = 12;
+const MAX_ITEMS_PER_FEED = 25;
 
 interface CustomFeedItem {
   contentEncoded?: string;

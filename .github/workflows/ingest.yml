@@ -2,8 +2,8 @@ name: Scheduled Ingestion
 
 on:
   schedule:
-    # Run every 2 hours
-    - cron: "0 */2 * * *"
+    # Run every hour to keep fast-moving engineering, release & preprint feeds continuously fresh
+    - cron: "0 * * * *"
   workflow_dispatch: # Allow manual triggers
 
 jobs:

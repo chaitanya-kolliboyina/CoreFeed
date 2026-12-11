@@ -30,6 +30,7 @@ const TECH_TRADE_PATTERNS = [
 
 const RESEARCH_PATTERNS = [
   "arxiv",
+  "biorxiv",
   "nature ",
   "plos ",
   "phys.org",

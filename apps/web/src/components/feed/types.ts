@@ -23,6 +23,8 @@ export interface PostItem {
   wordCount: number | null;
   reflectionPrompt?: string | null;
   attentionScore?: number;
+  relationType?: "update" | "predecessor" | "bridge" | null;
+  deltaDays?: number | null;
   bridgeDomain?: string | null;
   source: {
     id?: string;

@@ -17,6 +17,27 @@ export interface ReleaseEntry {
  */
 export const PUBLIC_RELEASES: ReleaseEntry[] = [
   {
+    version: "v1.4.0",
+    date: "December 11, 2026",
+    title: "Article Timelines (Newer Updates & Predecessors) + Hourly High-Velocity Feeds",
+    summary:
+      "Follow fast-moving engineering developments continuously with 116 live sources, hourly updates, and an in-reader Article Timeline linking newer follow-ups and foundational predecessors.",
+    changes: [
+      {
+        category: "New",
+        text: "Article Timeline inside the Reader Drawer: jump forward to Newer Updates & Follow-Ups or step back to Predecessors & Foundational Context with a built-in reading trail back button.",
+      },
+      {
+        category: "New",
+        text: "Added 16 high-velocity developer, release & preprint sources — including Hacker News Top Tech, vLLM/PyTorch/Transformers/Ollama releases, LWN, Phoronix, bioRxiv, ByteByteGo, CNCF, Kubernetes, LLVM, and Go — plus 24/7 live arXiv feeds (116 verified sources total).",
+      },
+      {
+        category: "Improved",
+        text: "Upgraded automated ingestion to run hourly with a deeper 90-day technical archive so both breaking releases and foundational explainers stay connected.",
+      },
+    ],
+  },
+  {
     version: "v1.3.0",
     date: "December 11, 2026",
     title: "Editorial Redesign, Paper & Obsidian Themes, Zero-Login Reading Room",

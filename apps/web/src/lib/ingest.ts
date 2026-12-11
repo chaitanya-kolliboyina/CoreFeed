@@ -6,9 +6,9 @@ import {
 } from "@repo/db";
 
 const FEED_TIMEOUT_MS = 8_000;
-const CONCURRENCY = 8;
-const DEFAULT_MAX_AGE_DAYS = 30;
-const MAX_ITEMS_PER_FEED = 12;
+const CONCURRENCY = 12;
+const DEFAULT_MAX_AGE_DAYS = 90;
+const MAX_ITEMS_PER_FEED = 20;
 
 export interface ParsedFeedItem {
   title: string;

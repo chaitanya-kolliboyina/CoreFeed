@@ -29,9 +29,14 @@
   * Log-scaled TF (`1 + ln(raw)`), truncated to top **45** terms, then **L2-normalized** so cosine similarity is an exact $O(\min(|A|, |B|))$ dot product.
 * **Scaled Attention Formula**:
   $$\text{Attn}(q, k) = 0.60 \cdot \cos(v_q, v_k) + 0.25 \cdot \text{WeightedTagOverlap}(q, k) + 0.15 \cdot e^{-\text{ageHours}_k / 336}$$
-* **Split Output (`getRelatedArticles`)**:
-  * **Continuations** (`primaryDomain === anchorDomain || attentionScore >= 0.28`): deepens the current concept in flow.
-  * **Cross-Domain Bridges** (`primaryDomain !== anchorDomain && semanticOnly >= 0.06`): surfaces adjacent-discipline transfer articles.
+* **Temporal Lineage & Connected Reading (`computeLineageSimilarity` & `getRelatedArticles`)**:
+  * Computes time-invariant lineage similarity so older foundational predecessors are never buried by freshness decay:
+    $$\text{LineageSim}(q, k) = 0.55 \cdot \cos(v_q, v_k) + 0.25 \cdot \text{WeightedTagOverlap}(q, k) + 0.18 \cdot \text{TitleEntityOverlap}(q, k) + 0.08 \cdot \mathbb{I}[\text{sameSource}]$$
+  * Dual-pool indexed lookup in `/api/posts/[id]/related` and `/api/explore/[id]/related` fetches up to `180` topic/source-matched articles across full DB history + `100` recent cross-domain candidates (filtered for `!isBusinessOrFluff`).
+  * Splits linked articles into 3 reader tracks:
+    1. **Newer Updates (`newerUpdates`)**: `candidate.publishedAt > anchor.publishedAt + 1h` — follow-up releases, benchmarks, and newer developments (`+Xd newer`).
+    2. **Foundational Predecessors (`predecessors`)**: `candidate.publishedAt < anchor.publishedAt - 1h` (plus `+0.05` substantive depth boost for `wordCount >= 600`) — earlier background & prior architecture (`Xd earlier`).
+    3. **Cross-Domain Bridges (`bridges`)**: `primaryDomain !== anchorDomain && (semanticOnly >= 0.06 || entityOverlap >= 0.20)`.
 
 ---
 
