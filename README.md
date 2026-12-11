@@ -8,9 +8,11 @@ Live app: **[corefeed-plum.vercel.app](https://corefeed-plum.vercel.app)** · Pu
 
 ## Key Capabilities
 
-- **20 Independent Engineering & Science Domains (50+ Sub-Topics):** Coverage spanning Semiconductors & VLSI, Distributed Systems, AI & LLMs, RecSys, HPC, Energy & Nuclear, Petrochemical & Chemical Engineering, Robotics, Aerospace, Materials Science, Civil Infrastructure, Biotechnology, Biochemistry, Computational Biology, Food & Dairy Tech, Quantum Science, Neuroscience, Psychology, and Mathematics.
-- **70+ Verified Global Sources + Custom RSS Submission:** Live publications from India, China & East Asia, Europe, the US, and global research journals — plus SSRF-safe live RSS/Atom submission inside the Global Channels Directory.
-- **Two-Intent Personalization:** Separate your *Current Industry* from the *New Skills* you want to grow into next, paired with a finite **Daily Briefing** and customizable Daily Reading Goal.
+- **5 Focused Technical Verticals (100 Verified Publications):** Dense coverage across *AI & Computing Systems*, *Semiconductors, Silicon & HPC*, *Energy, Grid & Process Chemistry*, *Bioengineering, CompBio & Food Science*, and *Quantum, Space, Robotics & Neuro*.
+- **Zero-Login Live Reading (`/explore` & `/`):** Visitors can browse, filter, search, and read full cleaned articles immediately without signing in.
+- **Custom Niche Journals (Any RSS / Atom Feed):** Specialists in niche disciplines (petrochemical process engineering, dairy science, structural metallurgy, agronomy, university lab feeds) can plug in any RSS/Atom URL directly inside CoreFeed.
+- **Editorial Paper (Light) & Obsidian (Dark) Themes:** Instant top-bar theme switcher designed for comfortable long-form technical reading.
+- **Two-Intent Personalization:** Separate your *Core Specialty* from the *Skills to Learn* next, with a one-click focus toggle and a finite **Daily Briefing**.
 - **In-App Reader Drawer & Engineering Notebook:** Read cleaned full articles in a slide-over drawer, discover connected follow-up reads, highlight key passages with personal notes into a searchable **Notebook**, and organize **Bookmarks** into custom folders.
 - **Active Learning Insight Threads:** Post structured analyses, practical applications, questions, and debates directly on articles while tracking per-domain Mastery progress and weekend-grace streaks.
 - **Multi-Word Search, Sort Controls & Pinned Custom Feeds:** Relevance-ranked search across articles, authors, domains, Discussions, Notebook, History, and Leaderboard; `Smart` / `Latest` / `Shuffle` sort modes; `Hide Read` toggle; and one-click sidebar **Pinned Feeds**.

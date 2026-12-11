@@ -6,6 +6,17 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-11 — v1.3.0 (Editorial Brand Redesign, Paper/Obsidian Dual Theme, 5 Flagship Verticals & Zero-Login Live Reading)
+* **Brand & Visual Identity Overhaul**:
+  * Replaced all `Terminal` (`>_`) icons across `/`, `/explore`, `/feed`, `/login`, `/onboarding`, `/changelog`, PWA icons (`180/192/512px`), and MV3 extension icons (`16/48/128px`) with bespoke geometric `CoreFeedMark` (`apps/web/src/components/BrandMark.tsx`).
+  * Built dual-theme `ThemeProvider` + `ThemeToggle` (`apps/web/src/components/ThemeProvider.tsx`) with `darkMode: "class"` in `tailwind.config.ts` and pre-paint init script in `layout.tsx`, offering **Editorial Paper (Light)** (`#FAF9F6`) and **Editorial Obsidian (Dark)** (`#0E1116`) with restrained Scientific Teal (`#0D9488`) & Warm Amber (`#D97706`) accents.
+* **Focused Scope Positioning + Niche Journal Support**:
+  * Created `apps/web/src/lib/verticals.ts` consolidating public positioning into **5 dense Flagship Verticals** (12–36 real sources per vertical across 100 verified sources) while preserving full 20-domain taxonomy and adding a dedicated *"Bring Any Niche Journal / RSS"* workflow for specialists (Dairy Science, Petrochemical, Civil, Agronomy, lab feeds).
+* **Real Live Homepage & Zero-Login `/explore` Reading Room**:
+  * Deleted synthetic hero mockup from `apps/web/src/app/LandingView.tsx`; `apps/web/src/app/page.tsx` now fetches real live non-fluff technical articles & per-vertical source counts from Neon DB.
+  * Added public read-only endpoints `GET /api/explore` (omitting `contentHtml`) and `GET /api/explore/[id]` (lazy reader HTML), reusable `GuestReaderDrawer.tsx`, and `/explore` (`ExploreView.tsx`) so visitors can read full cleaned articles before ever signing in.
+  * Updated `scripts/verify-all.sh` IP scan path to `apps/web/src/app/LandingView.tsx`.
+
 ### 2026-12-07 — v1.2.1 (Cross-Disciplinary Technical Parity Across All 20 Domains + 10 Peer-Reviewed Non-Software Journals)
 * **Equalized Technical Scoring Across All 20 Domains (`apps/web/src/lib/contentSignal.ts`)**:
   * Raised `research` source tier to `+65` (equal to `engineering` blogs) so hard-science & non-software engineering publications compete on equal footing with software engineering blogs.

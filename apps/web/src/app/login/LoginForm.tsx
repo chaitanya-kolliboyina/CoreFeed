@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, Sparkles, Terminal } from "lucide-react";
+import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, Sparkles } from "lucide-react";
+import { CoreFeedMark } from "@/components/BrandMark";
+import { ThemeToggle } from "@/components/ThemeProvider";
 
 interface LoginFormProps {
   allowDevSandbox: boolean;
@@ -133,42 +135,51 @@ export default function LoginForm({
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <Link
-        href="/"
-        className="absolute top-6 left-6 inline-flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-white transition-colors"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" />
-        Back to home
-      </Link>
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0E1116] flex flex-col items-center justify-center p-4 relative overflow-hidden">
+      <div className="absolute top-6 left-6 right-6 flex items-center justify-between">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-xs font-medium text-stone-600 dark:text-slate-400 hover:text-stone-950 dark:hover:text-white transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back to home
+        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/explore"
+            className="text-xs font-semibold text-teal-800 dark:text-teal-300 hover:underline"
+          >
+            Browse without signing in →
+          </Link>
+          <ThemeToggle compact />
+        </div>
+      </div>
 
-      <div className="pointer-events-none absolute top-[-20%] left-1/2 -translate-x-1/2 w-[560px] h-[360px] rounded-full bg-indigo-600/10 blur-[120px]" />
-
-      <div className="relative max-w-md w-full bg-[#12161F] border border-[#1E2430] p-7 sm:p-8 rounded-2xl shadow-2xl flex flex-col items-center">
-        <div className="w-11 h-11 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center mb-4">
-          <Terminal className="w-5 h-5 text-indigo-400" />
+      <div className="relative max-w-md w-full bg-white dark:bg-[#151A22] border border-stone-200 dark:border-[#242B38] p-7 sm:p-8 rounded-2xl shadow-xl flex flex-col items-center mt-10">
+        <div className="w-11 h-11 rounded-xl bg-teal-600/10 border border-teal-700/20 dark:border-teal-400/25 text-stone-900 dark:text-slate-100 flex items-center justify-center mb-4">
+          <CoreFeedMark className="w-6 h-6" />
         </div>
 
-        <h1 className="text-2xl font-bold text-white tracking-tight mb-1">
+        <h1 className="font-serif text-2xl font-bold text-stone-950 dark:text-white tracking-tight mb-1 text-center">
           {mode === "signin" ? "Sign in to CoreFeed" : "Create your CoreFeed account"}
         </h1>
-        <p className="text-slate-400 text-xs sm:text-sm text-center mb-5">
-          Curated engineering &amp; deep-tech intelligence across 20 disciplines.
+        <p className="text-stone-600 dark:text-slate-400 text-xs sm:text-sm text-center mb-5">
+          Personalize your Core Specialty &amp; Skills to Learn, save highlights, and add custom journals.
         </p>
 
         {/* Error Alert */}
         {error && (
           <div
             role="alert"
-            className="w-full mb-4 flex items-start gap-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-200"
+            className="w-full mb-4 flex items-start gap-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-200"
           >
-            <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
+            <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400 flex-shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {/* Mode Switcher */}
-        <div className="w-full grid grid-cols-2 bg-[#0B0E14] border border-[#1E2430] p-1 rounded-xl mb-4">
+        <div className="w-full grid grid-cols-2 bg-stone-100 dark:bg-[#0E1116] border border-stone-200 dark:border-[#242B38] p-1 rounded-xl mb-4">
           <button
             type="button"
             onClick={() => {
@@ -177,8 +188,8 @@ export default function LoginForm({
             }}
             className={`py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               mode === "signin"
-                ? "bg-indigo-600 text-white"
-                : "text-slate-400 hover:text-white"
+                ? "bg-stone-900 dark:bg-teal-600 text-white"
+                : "text-stone-600 dark:text-slate-400 hover:text-stone-950 dark:hover:text-white"
             }`}
           >
             Sign In
@@ -191,8 +202,8 @@ export default function LoginForm({
             }}
             className={`py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               mode === "signup"
-                ? "bg-indigo-600 text-white"
-                : "text-slate-400 hover:text-white"
+                ? "bg-stone-900 dark:bg-teal-600 text-white"
+                : "text-stone-600 dark:text-slate-400 hover:text-stone-950 dark:hover:text-white"
             }`}
           >
             Create Account
@@ -203,7 +214,7 @@ export default function LoginForm({
         <form onSubmit={handleEmailSubmit} className="w-full space-y-3">
           {mode === "signup" && (
             <div>
-              <label className="block text-[11px] font-medium text-slate-400 mb-1">
+              <label className="block text-[11px] font-medium text-stone-600 dark:text-slate-400 mb-1">
                 Full Name
               </label>
               <input
@@ -212,13 +223,13 @@ export default function LoginForm({
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ada Lovelace"
                 autoComplete="name"
-                className="w-full bg-[#0B0E14] border border-[#1E2430] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-[#FAF9F6] dark:bg-[#0E1116] border border-stone-200 dark:border-[#242B38] rounded-xl px-3.5 py-2.5 text-sm text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-slate-500 focus:outline-none focus:border-teal-600"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-400 mb-1">
+            <label className="block text-[11px] font-medium text-stone-600 dark:text-slate-400 mb-1">
               Email Address
             </label>
             <input
@@ -228,13 +239,13 @@ export default function LoginForm({
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@domain.com"
               autoComplete="email"
-              className="w-full bg-[#0B0E14] border border-[#1E2430] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-[#FAF9F6] dark:bg-[#0E1116] border border-stone-200 dark:border-[#242B38] rounded-xl px-3.5 py-2.5 text-sm text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-slate-500 focus:outline-none focus:border-teal-600"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-400 mb-1">
-              Password {mode === "signup" && <span className="text-slate-500">(min 8 characters)</span>}
+            <label className="block text-[11px] font-medium text-stone-600 dark:text-slate-400 mb-1">
+              Password {mode === "signup" && <span className="text-stone-400 dark:text-slate-500">(min 8 characters)</span>}
             </label>
             <div className="relative">
               <input
@@ -245,13 +256,13 @@ export default function LoginForm({
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                className="w-full bg-[#0B0E14] border border-[#1E2430] rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-[#FAF9F6] dark:bg-[#0E1116] border border-stone-200 dark:border-[#242B38] rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-slate-500 focus:outline-none focus:border-teal-600"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 dark:hover:text-white"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -261,7 +272,7 @@ export default function LoginForm({
           <button
             type="submit"
             disabled={busyProvider !== null}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-stone-900 dark:bg-teal-600 hover:bg-stone-800 dark:hover:bg-teal-500 text-white transition-colors disabled:opacity-60"
           >
             {busyProvider === "email-password" && <Loader2 className="w-4 h-4 animate-spin" />}
             {mode === "signin" ? "Sign In with Email" : "Create Free Account"}

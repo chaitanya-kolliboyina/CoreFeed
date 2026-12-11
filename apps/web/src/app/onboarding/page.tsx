@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { ArrowLeft, ArrowRight, Check, GraduationCap, Search, Sparkles, Terminal } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, GraduationCap, Search, Sparkles } from "lucide-react";
+import { CoreFeedMark } from "@/components/BrandMark";
 import { PILLARS } from "@repo/db/taxonomy";
 
 type Tag = {
@@ -116,9 +117,9 @@ export default function OnboardingPage() {
         {/* Top Stepper */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-teal-600/10 border border-teal-500/25 text-slate-100 flex items-center justify-center">
               {step === 1 ? (
-                <Terminal className="w-4 h-4 text-indigo-400" />
+                <CoreFeedMark className="w-5 h-5" />
               ) : (
                 <GraduationCap className="w-4 h-4 text-emerald-400" />
               )}

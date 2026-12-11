@@ -12,10 +12,10 @@ CoreFeed/
 ├── apps/web/                     # Next.js 14 App Router SaaS application
 │   ├── public/                   # PWA service worker (sw.js) & PNG icons
 │   └── src/
-│       ├── app/                  # Pages (/, /login, /onboarding, /feed, /settings, /changelog, /offline)
-│       │   └── api/              # Authenticated REST endpoints + Vercel Cron ingest
-│       ├── components/           # Modular UI (feed/*, PwaRegistrar.tsx)
-│       └── lib/                  # auth.ts, password.ts, contentSignal.ts, feed.ts, attention.ts, search.ts, ingest.ts, releases.ts
+│       ├── app/                  # Pages (/, /explore, /login, /onboarding, /feed, /settings, /changelog, /offline)
+│       │   └── api/              # Authenticated & public (/api/explore) REST endpoints + Vercel Cron ingest
+│       ├── components/           # BrandMark.tsx, ThemeProvider.tsx, GuestReaderDrawer.tsx, feed/*, PwaRegistrar.tsx
+│       └── lib/                  # auth.ts, password.ts, contentSignal.ts, verticals.ts, feed.ts, attention.ts, search.ts, ingest.ts, releases.ts
 ├── apps/extension/               # Manifest V3 Chrome/Edge/Brave New-Tab launcher extension
 ├── packages/db/                  # Prisma schema, Neon client Proxy, taxonomy.ts, classifier.ts, seed.ts
 ├── packages/ingest/              # Full CLI RSS + Readability ingestion worker (GitHub Actions)
@@ -62,6 +62,8 @@ CoreFeed/
 | `/api/auth/register` | POST | Salted `scrypt` email + password account registration (or OAuth password linking) |
 | `/api/tags` | GET | Full 20-domain / 51-subtopic taxonomy |
 | `/api/onboarding` | POST | Save `coreTags`, `learningTags` (`UserTag.intent`), and `dailyGoal` |
+| `/api/explore` | GET | Public read-only live technical feed (`vertical`, `region`, `search`, `cursor`, omits `contentHtml`) |
+| `/api/explore/[id]` | GET | Public lazy-loaded full cleaned article HTML for zero-login Reader Drawer |
 | `/api/feed` | GET | Ranked & filtered feed (`tab`, `focus`, `domain`, `region`, `sourceId`, `folder`, `search`, `sort`, `seed`, `hideRead`, `cursor`) |
 | `/api/highlights` | GET/POST | List/search Engineering Notebook highlights or save passage quote + note (`+10–15 XP`) |
 | `/api/highlights/[id]` | DELETE | Remove a saved highlight |

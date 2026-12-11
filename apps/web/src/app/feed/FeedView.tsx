@@ -30,13 +30,14 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
-  Terminal,
   ThumbsUp,
   Trash2,
   Trophy,
   X,
 } from "lucide-react";
 import { DOMAINS, PILLARS } from "@repo/db/taxonomy";
+import { CoreFeedWordmark } from "@/components/BrandMark";
+import { ThemeToggle } from "@/components/ThemeProvider";
 import ArticleCard from "@/components/feed/ArticleCard";
 import ReaderDrawer from "@/components/feed/ReaderDrawer";
 import ChannelDirectoryModal from "@/components/feed/ChannelDirectoryModal";
@@ -1048,7 +1049,7 @@ export default function FeedView({
   );
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col">
+    <div className="feed-workspace min-h-screen bg-[#0E1116] text-slate-100 flex flex-col">
       {/* Sticky Top Header Bar */}
       <header className="sticky top-0 z-40 h-14 bg-[#0B0E14]/90 backdrop-blur-md border-b border-[#1E2430] px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-shrink-0">
@@ -1068,14 +1069,9 @@ export default function FeedView({
               setSelectedDomain("");
               setSelectedRegion("All");
             }}
-            className="flex items-center gap-2 text-left group"
+            className="flex items-center text-left group"
           >
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center group-hover:bg-indigo-500/25 transition-colors">
-              <Terminal className="w-4 h-4 text-indigo-400" />
-            </div>
-            <span className="font-bold text-sm tracking-wide text-white hidden sm:inline">
-              CoreFeed
-            </span>
+            <CoreFeedWordmark />
           </button>
         </div>
 
@@ -1117,8 +1113,9 @@ export default function FeedView({
           </div>
         </form>
 
-        {/* Right: Sync + Mastery Popover + Avatar */}
+        {/* Right: Theme + Sync + Mastery Popover + Avatar */}
         <div className="flex items-center gap-2 flex-shrink-0">
+          <ThemeToggle compact />
           <button
             type="button"
             onClick={handleSyncFeeds}

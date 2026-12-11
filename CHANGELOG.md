@@ -7,6 +7,19 @@ This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a C
 
 ---
 
+## [1.3.0] - 2026-12-11
+
+### Added
+- **Zero-Login Live Reading Room (`/explore`) & Live Homepage Previews**: Browse real engineering blogs and peer-reviewed scientific articles across all 5 flagship verticals and open the full in-app Reader Drawer immediately — no sign-in required.
+- **Editorial Paper (Light) & Editorial Obsidian (Dark) Themes**: Switch seamlessly between crisp warm-paper light mode and restrained charcoal dark mode anywhere in CoreFeed using the top-bar theme toggle.
+- **New Geometric CoreFeed Brand Mark**: Replaced the terminal icon with a universal precision aperture mark across the web app, mobile PWA icons, and browser extension.
+
+### Improved
+- **Focused 5-Vertical Positioning + Niche Journal Onboarding**: Organized the public catalog into 5 dense flagship verticals (12–35+ real publications per vertical) with a clear path for niche-field specialists (dairy science, petrochemicals, civil, agronomy, lab preprints) to plug in any RSS/Atom journal.
+- **Replaced Homepage Mockup with Real Live Articles**: The homepage now showcases real, freshly ingested technical posts that open directly in the reader on click.
+
+---
+
 ## [1.2.1] - 2026-12-07
 
 ### Added

@@ -17,6 +17,31 @@ export interface ReleaseEntry {
  */
 export const PUBLIC_RELEASES: ReleaseEntry[] = [
   {
+    version: "v1.3.0",
+    date: "December 11, 2026",
+    title: "Editorial Redesign, Paper & Obsidian Themes, Zero-Login Reading Room",
+    summary:
+      "CoreFeed debuts a universal editorial identity with both Paper (Light) and Obsidian (Dark) modes, live zero-login article reading on / and /explore, and focused 5-vertical organization.",
+    changes: [
+      {
+        category: "New",
+        text: "Zero-login Live Reading Room (/explore) and live homepage previews: browse and read real engineering and scientific articles before creating an account.",
+      },
+      {
+        category: "New",
+        text: "Editorial Paper (Light) and Editorial Obsidian (Dark) theme toggle available across every page.",
+      },
+      {
+        category: "New",
+        text: "Universal geometric CoreFeed brand mark across the web app, PWA icons, and Chrome/Edge/Brave extension.",
+      },
+      {
+        category: "Improved",
+        text: "Organized public discovery into 5 dense flagship technical verticals (12–35+ sources each) alongside one-click custom RSS journal support for niche disciplines.",
+      },
+    ],
+  },
+  {
     version: "v1.2.1",
     date: "December 7, 2026",
     title: "Cross-Disciplinary Technical Parity & 100 Verified Global Sources",

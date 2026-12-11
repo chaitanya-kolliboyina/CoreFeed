@@ -22,7 +22,7 @@ PUBLIC_FILES=(
   "README.md"
   "CHANGELOG.md"
   "apps/web/src/lib/releases.ts"
-  "apps/web/src/components/LandingView.tsx"
+  "apps/web/src/app/LandingView.tsx"
 )
 LEAK_PATTERN='tf-idf|cosine similarity|attentionScore|\+50 pts|\+100 pts|-100 pts'
 if grep -rniE "$LEAK_PATTERN" "${PUBLIC_FILES[@]}" >/dev/null 2>&1; then

@@ -1,12 +1,12 @@
 :root {
   color-scheme: dark;
-  --bg: #0b0e14;
-  --card: #12161f;
-  --card-hover: #171c28;
-  --border: #1e2430;
-  --text: #f1f5f9;
+  --bg: #0e1116;
+  --card: #151a22;
+  --card-hover: #1c222d;
+  --border: #242b38;
+  --text: #f3f4f6;
   --muted: #94a3b8;
-  --accent: #6366f1;
+  --accent: #0d9488;
 }
 
 * {
@@ -16,7 +16,7 @@
 }
 
 body {
-  background: radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.14), transparent 55%), var(--bg);
+  background: radial-gradient(circle at 50% 0%, rgba(13, 148, 136, 0.12), transparent 55%), var(--bg);
   color: var(--text);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
