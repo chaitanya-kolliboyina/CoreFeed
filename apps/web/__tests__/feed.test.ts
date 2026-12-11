@@ -19,6 +19,10 @@ describe("Feed Ranking Algorithm & Career Resilience", () => {
     siteUrl: `http://example.com/${id}`,
     region: "Global",
     hasFullFeed: false,
+    syncTier: "standard",
+    etag: null,
+    lastModified: null,
+    lastSyncedAt: null,
   });
 
   const createMockPost = (

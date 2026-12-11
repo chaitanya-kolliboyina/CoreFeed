@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@repo/db";
-import { syncLiveFeeds } from "@/lib/ingest";
+import { syncLiveFeeds, SyncTier } from "@/lib/ingest";
+
+function parseQueryTier(url: string): SyncTier {
+  const raw = (new URL(url).searchParams.get("tier") || "all").toLowerCase();
+  if (raw === "fast" || raw === "daily" || raw === "standard") return raw;
+  return "all";
+}
 
 export const maxDuration = 60;
 
@@ -29,7 +35,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const result = await syncLiveFeeds(30);
+    const tier = parseQueryTier(request.url);
+    const result = await syncLiveFeeds(90, tier);
     lastManualSyncAt = Date.now();
     return NextResponse.json({ ok: true, ...result });
   } catch (error: unknown) {
@@ -65,7 +72,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await syncLiveFeeds(30);
+    const tier = parseQueryTier(request.url);
+    const result = await syncLiveFeeds(90, tier);
     lastManualSyncAt = Date.now();
     const totalPostsInDb = await prisma.post.count();
     return NextResponse.json({

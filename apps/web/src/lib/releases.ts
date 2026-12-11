@@ -17,6 +17,19 @@ export interface ReleaseEntry {
  */
 export const PUBLIC_RELEASES: ReleaseEntry[] = [
   {
+    version: "v1.4.1",
+    date: "December 11, 2026",
+    title: "Tiered Feed Refresh & Faster Sync",
+    summary:
+      "Fast-moving developer and release feeds stay continuously fresh while slower blogs and journals sync cleanly with conditional caching.",
+    changes: [
+      {
+        category: "Improved",
+        text: "Tiered sync schedule refreshes high-velocity feeds every 2 hours and full engineering/journal catalogs 3× daily, skipping unchanged feeds automatically.",
+      },
+    ],
+  },
+  {
     version: "v1.4.0",
     date: "December 11, 2026",
     title: "Article Timelines (Newer Updates & Predecessors) + Hourly High-Velocity Feeds",

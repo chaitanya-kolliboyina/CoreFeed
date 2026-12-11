@@ -32,6 +32,7 @@ CoreFeed/
 ## 2. Performance & Zero-Hang Architecture
 
 ### 2.1 Database Indexing Strategy (`packages/db/prisma/schema.prisma`)
+* `Source`: `@@index([syncTier])` — accelerates tiered ingestion queries (`fast`, `daily`, `standard`) and tracks `etag`, `lastModified`, `lastSyncedAt` for HTTP `304 Not Modified` feed caching.
 * `Post`: `@@index([publishedAt(sort: Desc)])` and `@@index([sourceId, publishedAt(sort: Desc)])` — accelerates global newest-first scans and per-channel feeds.
 * `PostTag`: `@@index([tagId])` — accelerates topic/domain join filtering.
 * `Tag`: `@@index([domain])`, `@@index([pillar])` — accelerates 20-domain filters.
@@ -88,7 +89,7 @@ CoreFeed/
 | `/api/leaderboard` | GET | Top 20 users by Level + XP |
 | `/api/user/mastery` | GET | Per-domain Mastery aggregation across all 20 domains + daily goal stats |
 | `/api/user/settings` | GET/POST | Profile, theme, layout density, alerts, and followed tags |
-| `/api/ingest` | GET/POST | Vercel Cron (`CRON_SECRET`) & cooldown-guarded manual RSS sync |
+| `/api/ingest` | GET/POST | Vercel Cron (`CRON_SECRET`) & manual RSS sync supporting `?tier=fast\|daily\|standard\|all` and HTTP `304` ETag caching |
 
 ---
 

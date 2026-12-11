@@ -30,6 +30,48 @@ interface SeedSource {
   region: 'Global' | 'US' | 'India' | 'China & Asia' | 'Europe';
   tags: string[];
   hasFullFeed: boolean;
+  syncTier?: 'fast' | 'daily' | 'standard';
+}
+
+const FAST_TIER_PATTERNS = [
+  'hnrss.org',
+  'lobste.rs',
+  '/releases.atom',
+  'phoronix.com',
+  'lwn.net',
+  'arstechnica.com',
+  'cleantechnica.com',
+  'oilprice.com',
+  'analyticsindiamag.com',
+  'quantumcomputingreport.com',
+  'openai.com/news',
+  'simonwillison.net',
+  'feed.infoq.com',
+];
+
+const DAILY_TIER_PATTERNS = [
+  'export.arxiv.org',
+  'connect.biorxiv.org',
+  'phys.org',
+  'sciencedaily.com',
+  'nasa.gov/rss',
+  'spacenews.com',
+  'news.mit.edu',
+  'neurosciencenews.com',
+  'cen.acs.org',
+  'world-nuclear-news.org',
+  'utilitydive.com',
+  'canarymedia.com',
+  'foodnavigator.com',
+  'dairyreporter.com',
+];
+
+function resolveSeedSyncTier(src: SeedSource): 'fast' | 'daily' | 'standard' {
+  if (src.syncTier) return src.syncTier;
+  const hay = `${src.name} ${src.feedUrl}`.toLowerCase();
+  if (FAST_TIER_PATTERNS.some((p) => hay.includes(p))) return 'fast';
+  if (DAILY_TIER_PATTERNS.some((p) => hay.includes(p))) return 'daily';
+  return 'standard';
 }
 
 const VERIFIED_SOURCES: SeedSource[] = [
@@ -1044,6 +1086,8 @@ async function main() {
       where: { feedUrl: src.feedUrl },
     });
 
+    const syncTier = resolveSeedSyncTier(src);
+
     if (!existing) {
       await prisma.source.create({
         data: {
@@ -1052,6 +1096,7 @@ async function main() {
           feedUrl: src.feedUrl,
           region: src.region,
           hasFullFeed: src.hasFullFeed,
+          syncTier,
           tags: {
             create: validTagIds.map((tagId) => ({ tagId })),
           },
@@ -1065,6 +1110,7 @@ async function main() {
           siteUrl: src.siteUrl,
           region: src.region,
           hasFullFeed: src.hasFullFeed,
+          syncTier,
         },
       });
       await prisma.sourceTag.createMany({

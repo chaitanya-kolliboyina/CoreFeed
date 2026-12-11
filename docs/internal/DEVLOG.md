@@ -6,6 +6,15 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-11 — v1.4.1 (Tiered Ingestion Schedule & HTTP 304 Conditional Feed Caching)
+* **Schema (`packages/db/prisma/schema.prisma`)**: Added `Source.syncTier` (`fast` | `daily` | `standard`, indexed), `etag`, `lastModified`, and `lastSyncedAt`; pushed to Neon DB via `db:push` and backfilled all 116 sources via `db:seed`.
+* **Conditional HTTP Caching (`packages/ingest/index.ts`, `apps/web/src/lib/ingest.ts`, `/api/ingest`)**:
+  * Added `If-None-Match` (`ETag`) and `If-Modified-Since` conditional headers with HTTP `304 Not Modified` fast-path (skips XML parsing, Readability, and DB writes for unchanged feeds).
+  * Added CLI `--tier=fast|daily|standard|all` (`INGEST_TIER` env fallback) and `?tier=` query param on `/api/ingest`, plus graceful Prisma `P2002` duplicate-URL skip.
+* **Tiered GitHub Actions Schedule (`.github/workflows/ingest.yml`)**:
+  * `0 */2 * * *` (every 2h) runs `--tier=fast` (~16 high-velocity sources: HN, Lobsters, GitHub Releases, LWN, Phoronix, breaking tech feeds).
+  * `15 */8 * * *` (3×/day) runs `--tier=all` (all 116 sources with `304` caching), cutting GitHub Actions private-repo usage by ~80% (~285 mins/month, comfortably inside the 2,000-min free tier).
+
 ### 2026-12-11 — v1.4.0 (High-Velocity Ingestion Scale + Temporal Article Lineage: Newer Updates & Foundational Predecessors)
 * **Ingestion Scale & Velocity Overhaul**:
   * Identified why the corpus felt limited: `MAX_ITEMS_PER_FEED=12`, `DEFAULT_MAX_AGE_DAYS=30`, 2-hour cron cadence, and all 7 `rss.arxiv.org` endpoints returning `0` items on quiet/weekend windows.

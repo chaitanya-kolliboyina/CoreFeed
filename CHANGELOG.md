@@ -7,6 +7,13 @@ This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a C
 
 ---
 
+## [1.4.1] - 2026-12-11
+
+### Improved
+- **Tiered Feed Refresh & Faster Sync**: High-velocity engineering, release, and developer feeds now refresh every 2 hours while slower company blogs and journals sync on a balanced 3×/day cadence, using HTTP `ETag` / `If-Modified-Since` caching to skip unchanged feeds cleanly.
+
+---
+
 ## [1.4.0] - 2026-12-11
 
 ### Added

@@ -145,19 +145,25 @@ export function parseFeedXml(xml: string, defaultAuthor: string): ParsedFeedItem
   return items;
 }
 
+export type SyncTier = "fast" | "daily" | "standard" | "all";
+
 export interface LiveSyncResult {
+  tier: SyncTier;
   sourcesChecked: number;
   sourcesSucceeded: number;
+  sourcesNotModified: number;
   postsCreated: number;
   postsUpdated: number;
   syncedAt: string;
 }
 
 export async function syncLiveFeeds(
-  maxAgeDays: number = DEFAULT_MAX_AGE_DAYS
+  maxAgeDays: number = DEFAULT_MAX_AGE_DAYS,
+  tier: SyncTier = "all"
 ): Promise<LiveSyncResult> {
   const [sources, allTags] = await Promise.all([
     prisma.source.findMany({
+      where: tier === "all" ? {} : { syncTier: tier },
       include: { tags: true },
     }),
     prisma.tag.findMany({ select: { id: true, slug: true } }),
@@ -167,6 +173,7 @@ export async function syncLiveFeeds(
   const now = new Date();
   const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
   let sourcesSucceeded = 0;
+  let sourcesNotModified = 0;
   let postsCreated = 0;
   let postsUpdated = 0;
 
@@ -175,19 +182,42 @@ export async function syncLiveFeeds(
     const timer = setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
 
     try {
+      const headers: Record<string, string> = {
+        "User-Agent": "CoreFeedBot/1.0 (+https://corefeed-plum.vercel.app)",
+        Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+      };
+      if (source.etag) headers["If-None-Match"] = source.etag;
+      if (source.lastModified) headers["If-Modified-Since"] = source.lastModified;
+
       const response = await fetch(source.feedUrl, {
         signal: controller.signal,
-        headers: {
-          "User-Agent": "CoreFeedBot/1.0 (+https://corefeed.app)",
-          Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
-        },
+        headers,
         cache: "no-store",
       });
+
+      if (response.status === 304) {
+        sourcesSucceeded += 1;
+        sourcesNotModified += 1;
+        await prisma.source.update({
+          where: { id: source.id },
+          data: { lastSyncedAt: new Date() },
+        });
+        return;
+      }
 
       if (!response.ok) return;
       const xml = await response.text();
       const parsedItems = parseFeedXml(xml, source.name);
       sourcesSucceeded += 1;
+
+      await prisma.source.update({
+        where: { id: source.id },
+        data: {
+          etag: response.headers.get("etag") || source.etag,
+          lastModified: response.headers.get("last-modified") || source.lastModified,
+          lastSyncedAt: new Date(),
+        },
+      });
 
       for (const item of parsedItems) {
         const ageMs = now.getTime() - item.publishedAt.getTime();
@@ -275,8 +305,10 @@ export async function syncLiveFeeds(
   }
 
   return {
+    tier,
     sourcesChecked: sources.length,
     sourcesSucceeded,
+    sourcesNotModified,
     postsCreated,
     postsUpdated,
     syncedAt: new Date().toISOString(),

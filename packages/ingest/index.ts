@@ -13,6 +13,42 @@ const FEED_TIMEOUT_MS = 10_000;
 const CONCURRENCY = 12;
 const MAX_ITEMS_PER_FEED = 25;
 
+export type IngestTier = 'fast' | 'daily' | 'standard' | 'all';
+
+const VALID_TIERS = new Set<IngestTier>(['fast', 'daily', 'standard', 'all']);
+
+export function parseTierArg(
+  argv: string[] = process.argv.slice(2),
+  envTier: string | undefined = process.env.INGEST_TIER
+): IngestTier {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg.startsWith('--tier=')) {
+      const val = arg.slice('--tier='.length).trim().toLowerCase() as IngestTier;
+      if (VALID_TIERS.has(val)) return val;
+    } else if (arg === '--tier' && argv[i + 1]) {
+      const val = argv[i + 1].trim().toLowerCase() as IngestTier;
+      if (VALID_TIERS.has(val)) return val;
+    }
+  }
+  const fromEnv = (envTier || '').trim().toLowerCase() as IngestTier;
+  if (VALID_TIERS.has(fromEnv)) return fromEnv;
+  return 'all';
+}
+
+export function buildConditionalHeaders(source: {
+  etag?: string | null;
+  lastModified?: string | null;
+}): Record<string, string> {
+  const headers: Record<string, string> = {
+    'User-Agent': 'CoreFeedBot/1.0 (+https://corefeed-plum.vercel.app)',
+    Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+  };
+  if (source.etag) headers['If-None-Match'] = source.etag;
+  if (source.lastModified) headers['If-Modified-Since'] = source.lastModified;
+  return headers;
+}
+
 interface CustomFeedItem {
   contentEncoded?: string;
   mediaContent?: { $?: { url?: string } } | Array<{ $?: { url?: string } }>;
@@ -20,11 +56,6 @@ interface CustomFeedItem {
 }
 
 const parser = new Parser<Record<string, never>, CustomFeedItem>({
-  timeout: FEED_TIMEOUT_MS,
-  headers: {
-    'User-Agent': 'CoreFeedBot/1.0 (+https://corefeed.app)',
-    Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
-  },
   customFields: {
     item: [
       ['content:encoded', 'contentEncoded'],
@@ -114,19 +145,27 @@ function cleanHtml(
 }
 
 export interface IngestSummary {
+  tier: IngestTier;
   sourcesChecked: number;
   sourcesSucceeded: number;
+  sourcesNotModified: number;
   postsCreated: number;
   postsUpdated: number;
   postsSkippedOld: number;
   errors: { source: string; message: string }[];
 }
 
-export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): Promise<IngestSummary> {
-  console.log(`Starting multi-domain ingestion (freshness window: ${maxAgeDays} days)...`);
+export async function runIngestion(
+  maxAgeDays: number = DEFAULT_MAX_AGE_DAYS,
+  tier: IngestTier = 'all'
+): Promise<IngestSummary> {
+  console.log(
+    `Starting tiered ingestion [tier=${tier}] (freshness window: ${maxAgeDays} days)...`
+  );
 
   const [sources, allTags] = await Promise.all([
     prisma.source.findMany({
+      where: tier === 'all' ? {} : { syncTier: tier },
       include: {
         tags: {
           include: { tag: true },
@@ -139,8 +178,10 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
   const tagIdBySlug = new Map(allTags.map((t) => [t.slug, t.id]));
 
   const summary: IngestSummary = {
+    tier,
     sourcesChecked: sources.length,
     sourcesSucceeded: 0,
+    sourcesNotModified: 0,
     postsCreated: 0,
     postsUpdated: 0,
     postsSkippedOld: 0,
@@ -150,9 +191,45 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
   const now = new Date();
 
   async function processSource(source: (typeof sources)[number]) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
+
     try {
-      const feed = await parser.parseURL(source.feedUrl);
+      const response = await fetch(source.feedUrl, {
+        signal: controller.signal,
+        headers: buildConditionalHeaders(source),
+      });
+
+      if (response.status === 304) {
+        summary.sourcesSucceeded += 1;
+        summary.sourcesNotModified += 1;
+        await prisma.source.update({
+          where: { id: source.id },
+          data: { lastSyncedAt: new Date() },
+        });
+        console.log(`↷ ${source.name} (304 Not Modified — skipped)`);
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(`Status code ${response.status}`);
+      }
+
+      const xml = await response.text();
+      const feed = await parser.parseString(xml);
       summary.sourcesSucceeded += 1;
+
+      const nextEtag = response.headers.get('etag');
+      const nextLastModified = response.headers.get('last-modified');
+
+      await prisma.source.update({
+        where: { id: source.id },
+        data: {
+          etag: nextEtag || source.etag,
+          lastModified: nextLastModified || source.lastModified,
+          lastSyncedAt: new Date(),
+        },
+      });
 
       const items = feed.items.slice(0, MAX_ITEMS_PER_FEED);
       for (const item of items) {
@@ -176,7 +253,6 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
         });
 
         if (existing) {
-          // Backfill thumbnail, termVector, reflectionPrompt & content tags on older ingested posts
           if (!existing.termVector || !existing.reflectionPrompt || (!existing.imageUrl && imageUrl)) {
             const excerptStr = existing.excerpt || (item.contentSnippet || '').replace(/\s+/g, ' ').trim();
             const classified = classifyArticle(title, excerptStr);
@@ -242,23 +318,32 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
         const termVector = buildTermVector(title, excerpt, plainBody);
         const reflectionPrompt = generateReflectionPrompt(title, classified);
 
-        const post = await prisma.post.create({
-          data: {
-            sourceId: source.id,
-            title,
-            url: item.link,
-            author: item.creator || (item as { author?: string }).author || source.name,
-            publishedAt,
-            excerpt: excerpt.slice(0, 300),
-            contentHtml,
-            imageUrl,
-            wordCount: wordCount || 300,
-            termVector,
-            reflectionPrompt,
-          },
-        });
+        let post: { id: string };
+        try {
+          post = await prisma.post.create({
+            data: {
+              sourceId: source.id,
+              title,
+              url: item.link,
+              author: item.creator || (item as { author?: string }).author || source.name,
+              publishedAt,
+              excerpt: excerpt.slice(0, 300),
+              contentHtml,
+              imageUrl,
+              wordCount: wordCount || 300,
+              termVector,
+              reflectionPrompt,
+            },
+            select: { id: true },
+          });
+        } catch (createErr: unknown) {
+          // Gracefully skip concurrent duplicate-URL race conditions (Prisma P2002)
+          if ((createErr as { code?: string })?.code === 'P2002') {
+            continue;
+          }
+          throw createErr;
+        }
 
-        // Merge content-classified weighted tags (primary) + source baseline tags (fallback/secondary)
         const postTagMap = new Map<string, { weight: number; origin: string }>();
         for (const st of source.tags) {
           postTagMap.set(st.tagId, { weight: 0.65, origin: 'source' });
@@ -290,6 +375,8 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
       const message = error instanceof Error ? error.message : String(error);
       summary.errors.push({ source: source.name, message });
       console.error(`✗ ${source.name}: ${message}`);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -299,7 +386,7 @@ export async function runIngestion(maxAgeDays: number = DEFAULT_MAX_AGE_DAYS): P
   }
 
   console.log(
-    `Ingestion finished: ${summary.postsCreated} created, ${summary.postsUpdated} enriched, ${summary.postsSkippedOld} older than ${maxAgeDays}d skipped (${summary.sourcesSucceeded}/${summary.sourcesChecked} feeds ok).`
+    `Ingestion finished [tier=${tier}]: ${summary.postsCreated} created, ${summary.postsUpdated} enriched, ${summary.sourcesNotModified} unchanged (304), ${summary.postsSkippedOld} older than ${maxAgeDays}d skipped (${summary.sourcesSucceeded}/${summary.sourcesChecked} feeds ok).`
   );
   return summary;
 }
@@ -310,7 +397,8 @@ const isMainModule =
   (process.argv[1].endsWith('index.ts') || process.argv[1].endsWith('index.js'));
 
 if (isMainModule) {
-  runIngestion()
+  const tier = parseTierArg();
+  runIngestion(DEFAULT_MAX_AGE_DAYS, tier)
     .then(async () => {
       await prisma.$disconnect();
       process.exit(0);
