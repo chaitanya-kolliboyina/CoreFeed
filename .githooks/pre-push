@@ -11,7 +11,7 @@ DIFF_FILES="$(git diff --name-only origin/main..HEAD 2>/dev/null || git show --p
 if echo "$DIFF_FILES" | grep -qE '^(apps|packages)/'; then
   if ! echo "$DIFF_FILES" | grep -qx 'docs/internal/DEVLOG.md'; then
     echo "❌ Push blocked: code under apps/ or packages/ changed, but docs/internal/DEVLOG.md was not updated."
-    echo "   Update docs/internal/DEVLOG.md (and ARCHITECTURE.md / CHANGELOG.md / releases.ts if applicable) before pushing."
+    echo "   Update docs/internal/DEVLOG.md (and DECISIONS_AND_TRADEOFFS.md / ARCHITECTURE.md / ALGORITHMS_AND_IP.md / CHANGELOG.md / releases.ts if applicable) before pushing."
     exit 1
   fi
 fi

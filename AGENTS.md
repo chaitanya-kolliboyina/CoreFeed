@@ -10,7 +10,7 @@ This file defines mandatory rules, architectural invariants, and repetitive qual
 - `apps/extension/` — Manifest V3 Chrome/Edge/Brave New-Tab launcher extension.
 - `packages/db/` — Prisma schema (`prisma/schema.prisma`), Neon Prisma proxy (`index.ts`), 20-domain taxonomy (`taxonomy.ts`), content classifier (`classifier.ts`), and global feed seeder (`seed.ts`).
 - `packages/ingest/` — CLI RSS/Atom + Mozilla Readability ingestion worker (`index.ts`).
-- `docs/internal/` — **Private** developer documentation (`ARCHITECTURE.md`, `DEVLOG.md`, `ALGORITHMS_AND_IP.md`).
+- `docs/internal/` — **Private** developer documentation (`ARCHITECTURE.md`, `DEVLOG.md`, `ALGORITHMS_AND_IP.md`, `DECISIONS_AND_TRADEOFFS.md`).
 - `scripts/` & `.agents/` & `.githooks/` — Verification scripts and automated agent/Git hooks.
 
 ---
@@ -21,6 +21,7 @@ Before running `git commit` or `git push` after ANY code change, you **MUST** co
 
 1. **Update Internal Logs & Architecture Docs:**
    - Always add a concise chronological entry to `docs/internal/DEVLOG.md` documenting what changed, any bug root causes/fixes, and any schema changes.
+   - Update `docs/internal/DECISIONS_AND_TRADEOFFS.md` with an accurate timestamp (`YYYY-MM-DD HH:MM:SS +0530`) whenever architectural, algorithmic, UX, legal, cost, security, or monetization options and tradeoffs are analyzed or decided.
    - Update `docs/internal/ARCHITECTURE.md` whenever API endpoints, database models/indexes, caching layers, or monorepo directories change.
    - Update `docs/internal/ALGORITHMS_AND_IP.md` whenever ranking weights, classifier rules, attention math, or XP mechanics change.
 2. **Update Public Release Notes (User-Facing Changes Only):**

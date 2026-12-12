@@ -56,7 +56,7 @@ try {
     respond({
       decision: "deny",
       reason:
-        "Push blocked by CoreFeed pre-push guard: code under apps/ or packages/ changed, but docs/internal/DEVLOG.md was not updated in the commits being pushed. Update docs/internal/DEVLOG.md (and ARCHITECTURE.md / CHANGELOG.md / releases.ts if applicable), commit, and retry.",
+        "Push blocked by CoreFeed pre-push guard: code under apps/ or packages/ changed, but docs/internal/DEVLOG.md was not updated in the commits being pushed. Update docs/internal/DEVLOG.md (and DECISIONS_AND_TRADEOFFS.md / ARCHITECTURE.md / ALGORITHMS_AND_IP.md / CHANGELOG.md / releases.ts if applicable), commit, and retry.",
     });
   }
 

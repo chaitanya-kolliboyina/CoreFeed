@@ -6,6 +6,10 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-12 — Internal Decisions, Analysis & Tradeoffs Ledger (`docs/internal/DECISIONS_AND_TRADEOFFS.md`)
+* Added private developer-only `docs/internal/DECISIONS_AND_TRADEOFFS.md` containing 18 detailed, reverse-chronological decision & tradeoff records (`DTR-001` through `DTR-018`) anchored to exact `git log` commit timestamps from `2026-08-21 18:45:34 +0530` through `2026-12-12 08:01:55 +0530` (including the pending Pairwise Relevance Feedback analysis).
+* Registered `docs/internal/DECISIONS_AND_TRADEOFFS.md` under the exact same IP-protection boundary and mandatory pre-push maintenance charter as `ALGORITHMS_AND_IP.md`, `DEVLOG.md`, and `ARCHITECTURE.md` across `AGENTS.md`, `CLAUDE.md`, `docs/internal/ARCHITECTURE.md`, `.agents/hooks/pre-push-guard.mjs`, and `.githooks/pre-push`.
+
 ### 2026-12-12 — v1.4.2 (License-Aware Hybrid Content Policy & Publisher-Friendly Article Intelligence Drawer)
 * **Schema & Shared Policy Module (`packages/db/prisma/schema.prisma`, `packages/db/contentPolicy.ts`, `packages/db/prisma/seed.ts`)**:
   * Added `Source.contentPolicy` (`"open"` | `"excerpt_only"`, indexed) and exported `resolveContentPolicy`, `isOpenContentPolicy`, and `trimAttributedExcerpt` from `@repo/db`.
@@ -148,7 +152,8 @@ pnpm test                    # Full suite (requires network access to Neon for d
 ### 5. Mandatory Pre-Push & Release Checklist (Every Run)
 Before **every** `git commit` & `git push` to the remote repository:
 1. Update `docs/internal/DEVLOG.md` with technical details, root causes, and any schema/bug notes from the run.
-2. Update `docs/internal/ARCHITECTURE.md` if routes, DB models/indexes, caching layers, or packages changed.
-3. Update `docs/internal/ALGORITHMS_AND_IP.md` if ranking weights, classifier rules, or XP formulas changed.
-4. Add a clean, outcome-focused user entry to `CHANGELOG.md` and `apps/web/src/lib/releases.ts` (strictly zero internal IP or formula details!).
-5. Run unit tests + build verification, then commit and push to `main`.
+2. Update `docs/internal/DECISIONS_AND_TRADEOFFS.md` with exact timestamped options, tradeoffs, and rationale whenever architectural, algorithmic, legal, cost, UX, or strategy decisions are analyzed or shipped.
+3. Update `docs/internal/ARCHITECTURE.md` if routes, DB models/indexes, caching layers, or packages changed.
+4. Update `docs/internal/ALGORITHMS_AND_IP.md` if ranking weights, classifier rules, or XP formulas changed.
+5. Add a clean, outcome-focused user entry to `CHANGELOG.md` and `apps/web/src/lib/releases.ts` (strictly zero internal IP or formula details!).
+6. Run unit tests + build verification, then commit and push to `main`.
