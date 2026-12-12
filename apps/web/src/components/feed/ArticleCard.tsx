@@ -18,6 +18,7 @@ import {
   getReadMinutes,
   getSourceAccent,
 } from "./types";
+import SpotlightCard from "@/components/motion/SpotlightCard";
 
 interface ArticleCardProps {
   post: PostItem;
@@ -120,12 +121,12 @@ export default function ArticleCard({
 
   if (layout === "list") {
     return (
-      <article
+      <SpotlightCard
         onClick={() => onOpenReader(post)}
         onMouseEnter={() => onPrefetch?.(post.id)}
         onFocus={() => onPrefetch?.(post.id)}
-        className={`group relative bg-[#12161F] border rounded-2xl p-4 sm:p-5 flex items-start justify-between gap-4 cursor-pointer transition-all hover:border-slate-600/80 hover:bg-[#151A25] ${
-          post.isRead ? "border-[#1B202C] opacity-80" : "border-[#1E2430]"
+        className={`group rounded-2xl p-4 sm:p-5 flex items-start justify-between gap-4 cursor-pointer ${
+          post.isRead ? "opacity-80" : ""
         }`}
       >
         <div className="flex-1 min-w-0 flex flex-col gap-2">
@@ -167,11 +168,11 @@ export default function ArticleCard({
             )}
           </div>
 
-          <h3 className="text-base font-semibold text-slate-100 group-hover:text-indigo-300 transition-colors leading-snug line-clamp-2">
+          <h3 className="font-display-tight text-[1.08rem] font-bold text-slate-100 group-hover:text-sky-400 transition-colors leading-snug line-clamp-2">
             {post.title}
           </h3>
           {post.excerpt && (
-            <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+            <p className="text-[13px] text-slate-400 line-clamp-2 leading-relaxed">
               {post.excerpt}
             </p>
           )}
@@ -257,7 +258,7 @@ export default function ArticleCard({
               {post.tags.slice(0, 2).map((tag) => (
                 <span
                   key={tag.id}
-                  className="text-[10px] font-medium text-slate-400 bg-[#0B0E14] border border-[#1E2430] px-2 py-0.5 rounded-md truncate max-w-[150px]"
+                  className="font-mono-meta text-[10px] font-medium text-slate-400 bg-[#0B0E14] border border-[#1E2430] px-2 py-0.5 rounded-md truncate max-w-[150px]"
                 >
                   {tag.label}
                 </span>
@@ -278,18 +279,18 @@ export default function ArticleCard({
             />
           </div>
         )}
-      </article>
+      </SpotlightCard>
     );
   }
 
   // Default Grid Card
   return (
-    <article
+    <SpotlightCard
       onClick={() => onOpenReader(post)}
       onMouseEnter={() => onPrefetch?.(post.id)}
       onFocus={() => onPrefetch?.(post.id)}
-      className={`group relative bg-[#12161F] border rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all duration-200 hover:border-slate-600/80 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/30 ${
-        post.isRead ? "border-[#1B202C] opacity-85" : "border-[#1E2430]"
+      className={`group rounded-2xl overflow-hidden flex flex-col cursor-pointer ${
+        post.isRead ? "opacity-85" : ""
       }`}
     >
       <div className="relative h-40 w-full overflow-hidden bg-[#0B0E14] border-b border-[#1E2430]">
@@ -362,18 +363,18 @@ export default function ArticleCard({
       <div className="p-4 flex-1 flex flex-col justify-between gap-3">
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-            <span className="font-semibold text-slate-300 truncate">{post.source.name}</span>
-            <span className="flex-shrink-0 text-slate-500">
+            <span className="font-mono-meta font-semibold text-sky-400 truncate">{post.source.name}</span>
+            <span className="font-mono-meta flex-shrink-0 text-slate-500">
               {formatRelativeTime(post.publishedAt)} · {getReadMinutes(post.wordCount)}
             </span>
           </div>
 
-          <h3 className="text-[15px] font-semibold text-slate-100 group-hover:text-indigo-300 transition-colors leading-snug line-clamp-2">
+          <h3 className="font-display-tight text-[1.03rem] font-bold text-slate-100 group-hover:text-sky-300 transition-colors leading-snug line-clamp-2">
             {post.title}
           </h3>
 
           {post.excerpt && (
-            <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+            <p className="text-[13px] text-slate-400 line-clamp-2 leading-relaxed">
               {post.excerpt}
             </p>
           )}
@@ -385,7 +386,7 @@ export default function ArticleCard({
               {post.tags.slice(0, 2).map((tag) => (
                 <span
                   key={tag.id}
-                  className="text-[10px] font-medium text-slate-400 bg-[#0B0E14] border border-[#1E2430] px-2 py-0.5 rounded-md truncate max-w-[150px]"
+                  className="font-mono-meta text-[10px] font-medium text-slate-400 bg-[#0B0E14] border border-[#1E2430] px-2 py-0.5 rounded-md truncate max-w-[150px]"
                 >
                   #{tag.label}
                 </span>
@@ -472,6 +473,6 @@ export default function ArticleCard({
           </div>
         </div>
       </div>
-    </article>
+    </SpotlightCard>
   );
 }

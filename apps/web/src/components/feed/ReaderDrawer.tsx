@@ -325,16 +325,16 @@ export default function ReaderDrawer({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl h-full bg-[#12161F] border-l border-[#1E2430] flex flex-col shadow-2xl"
+        className="w-full max-w-2xl h-full bg-[#080B12] border-l border-white/10 flex flex-col shadow-2xl"
       >
         {/* Sticky Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#1E2430] bg-[#12161F]/95 backdrop-blur">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-[#080B12]/90 backdrop-blur-xl">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs font-semibold text-indigo-300 truncate">
+            <span className="font-mono-meta text-xs font-semibold text-sky-400 truncate">
               {post.source.name}
             </span>
             <span className="text-slate-600">·</span>
-            <span className="text-xs text-slate-400 flex-shrink-0">
+            <span className="font-mono-meta text-xs text-slate-400 flex-shrink-0">
               {formatRelativeTime(post.publishedAt)}
             </span>
             {isOpenAccess ? (
@@ -398,7 +398,7 @@ export default function ReaderDrawer({
 
           {/* Header & Cross-Domain Badges */}
           <div className="space-y-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug">
+            <h2 className="font-display-tight text-2xl sm:text-[27px] font-bold text-white leading-snug">
               {post.title}
             </h2>
 

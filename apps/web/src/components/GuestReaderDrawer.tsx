@@ -144,20 +144,20 @@ export default function GuestReaderDrawer({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl h-full bg-[#FAF9F6] dark:bg-[#11151C] border-l border-stone-200 dark:border-[#242B38] flex flex-col shadow-2xl"
+        className="w-full max-w-2xl h-full bg-[#F7F9FC] dark:bg-[#080B12] border-l border-slate-200 dark:border-white/10 flex flex-col shadow-2xl"
       >
         {/* Top bar */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-stone-200 dark:border-[#242B38] bg-white/90 dark:bg-[#151A22]/90">
-          <div className="flex items-center gap-2 min-w-0 text-xs">
-            <span className="font-semibold text-stone-900 dark:text-slate-100 truncate">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0C1018]/90 backdrop-blur-xl">
+          <div className="flex items-center gap-2 min-w-0 font-mono-meta text-xs">
+            <span className="font-semibold text-sky-700 dark:text-sky-400 truncate">
               {currentPost.source.name}
             </span>
-            <span className="text-stone-400 dark:text-slate-600">·</span>
-            <span className="text-stone-500 dark:text-slate-400">
+            <span className="text-slate-400 dark:text-slate-600">·</span>
+            <span className="text-slate-500 dark:text-slate-400">
               {formatRelativeTime(currentPost.publishedAt)}
             </span>
-            <span className="text-stone-400 dark:text-slate-600">·</span>
-            <span className="text-stone-500 dark:text-slate-400">
+            <span className="text-slate-400 dark:text-slate-600">·</span>
+            <span className="text-slate-500 dark:text-slate-400">
               {getReadMinutes(currentPost.wordCount)}
             </span>
           </div>
@@ -208,7 +208,7 @@ export default function GuestReaderDrawer({
               ))}
             </div>
 
-            <h2 className="font-serif text-2xl sm:text-[28px] font-bold text-stone-900 dark:text-slate-50 leading-snug">
+            <h2 className="font-display-tight text-2xl sm:text-[28px] font-bold text-slate-950 dark:text-white leading-snug">
               {currentPost.title}
             </h2>
 

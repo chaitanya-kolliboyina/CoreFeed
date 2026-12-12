@@ -33,9 +33,9 @@ export function CoreFeedMark({ className = "w-5 h-5" }: BrandMarkProps) {
         strokeLinecap="round"
         opacity="0.7"
       />
-      {/* Focal core node (amber/teal signal) */}
-      <circle cx="16.5" cy="16" r="2.4" fill="#0D9488" />
-      <circle cx="25.5" cy="16" r="1.7" fill="#D97706" />
+      {/* Focal core node (sapphire + emerald signal) */}
+      <circle cx="16.5" cy="16" r="2.4" fill="#38BDF8" />
+      <circle cx="25.5" cy="16" r="1.7" fill="#10B981" />
     </svg>
   );
 }
@@ -54,12 +54,12 @@ export function CoreFeedWordmark({
   return (
     <span className="inline-flex items-center gap-2.5">
       <span
-        className={`${boxSize} bg-teal-600/10 dark:bg-teal-400/10 border border-teal-700/20 dark:border-teal-400/25 text-slate-900 dark:text-slate-100 flex items-center justify-center flex-shrink-0`}
+        className={`${boxSize} bg-sky-500/10 dark:bg-white/[0.06] border border-sky-600/20 dark:border-white/15 text-slate-900 dark:text-white flex items-center justify-center flex-shrink-0 shadow-sm`}
       >
         <CoreFeedMark className={iconSize} />
       </span>
       {showText && (
-        <span className="font-bold text-[15px] tracking-tight text-slate-900 dark:text-slate-100">
+        <span className="font-display-tight font-bold text-[16px] text-slate-950 dark:text-white">
           CoreFeed
         </span>
       )}

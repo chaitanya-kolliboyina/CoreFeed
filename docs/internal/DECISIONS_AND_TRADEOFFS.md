@@ -41,6 +41,32 @@
 
 ---
 
+## [DTR-019] — 2026-12-12 10:02:00 +0530 — Linear/Vercel Obsidian Glass Redesign, Reworked 3-Voice Typography & Meta Astryx Compatibility Tradeoff
+- **Status:** `SHIPPED`
+- **Release / Commits:** `v1.5.0`
+- **Category:** Product & UX · Architecture · Performance
+
+### Context & Problem
+The founder wanted a fluid, responsive, non-AI-generated UI/UX overhaul with 3D motion, reworked fonts/type scale, and asked to evaluate Meta's open-source **Astryx** (`@astryxdesign/core`) design system.
+Live npm inspection revealed a critical dependency constraint: `@astryxdesign/core@0.7.23` strictly requires `react >= 19.0.0`, `react-dom >= 19.0.0`, and `@stylexjs/stylex@^0.19.0`. CoreFeed runs `next@14.2.35`, `react@^18`, and `next-auth@4.24.15` (NextAuth v4 is incompatible with React 19). Additionally, initial static editorial mockups felt too plain/low-energy compared to top big-tech web products (Linear, Vercel, Stripe, Apple).
+
+### Options Analyzed & Tradeoffs
+| Option | Summary | Pros | Cons / Risks |
+| :--- | :--- | :--- | :--- |
+| **1. Official Meta `@astryxdesign/core` + Full Framework Migration** | Upgrade Next 14 → 15, React 18 → 19, NextAuth v4 → Auth.js v5 (~20–25 files), then install `@astryxdesign/core` + `@stylexjs/stylex`. | Official Meta Astryx components + React 19 long-term foundation. | High auth/routing migration risk on an early `v0.7.x` package; neutral enterprise tool aesthetic still requires full custom skinning on top. |
+| **2. Astryx-Inspired Semantic Token Architecture + Linear/Vercel Obsidian Glass + 3-Voice Typography + 60fps Compositor 3D on Next.js 14** *(Chosen)* | Adopt Astryx's semantic CSS token & concentric geometry architecture natively in `globals.css`; rework typography to `Space Grotesk` (Display) + `Plus Jakarta Sans` (UI/Body) + `JetBrains Mono` (Metadata/Telemetry) via `next/font/google`; ship zero-WebGL 60fps `<canvas>` 3D Fibonacci constellation (`AmbientConstellation`), spring-lerp 4-plane 3D deck (`SpatialHeroDeck`), CSS `linear()` sliding spring pill tabs, and cursor-tracked specular lighting (`SpotlightCard`). | **Zero auth/build regression risk**; **0 KB WebGL bloat** (vs. 500 KB+ Three.js); 60fps GPU-composited motion with WCAG Pause/Play & `prefers-reduced-motion` support; unmistakable big-tech obsidian glass craft + daylight Studio Light toggle. | Defers official `@astryxdesign/core` npm adoption until a planned Next 15 / Auth.js v5 milestone. |
+| **3. Heavy WebGL (`Three.js` / React Three Fiber)** | Render 3D WebGL scene in hero. | Flashy 3D shaders. | 500 KB+ bundle bloat, hurts LCP/Core Web Vitals, drains laptop/mobile battery on a daily reading tool. |
+
+### Decision & Rationale
+Interactive visual prototyping (`corefeed_design_studio_v2.html`) confirmed **Linear / Vercel Obsidian Glass** as the winning visual language, with reworked fonts (`Space Grotesk` + `Plus Jakarta Sans` + `JetBrains Mono`) and fluid `clamp()` scale replacing generic `Inter` and muted stone surfaces. Defaulted fresh visits to Obsidian Glass (Dark) while preserving the 1-click **Obsidian | Studio** light toggle.
+
+### Consequences, Mitigations & Revisit Triggers
+- **Accepted Tradeoffs:** Custom semantic CSS tokens + lightweight motion components instead of `@astryxdesign/core` npm package for now.
+- **Mitigations:** Kept token naming clean and layered in `globals.css` (`--cf-*`) so any future migration to Next 15 + React 19 + `@astryxdesign/core` maps 1:1 into `defineTheme()`.
+- **When to Revisit:** Re-evaluate adopting `@astryxdesign/core` once it reaches `v1.0+` and CoreFeed schedules a dedicated Next.js 15 + Auth.js v5 upgrade sprint.
+
+---
+
 ## [DTR-018] — 2026-12-12 08:01:55 +0530 — Pairwise Relevance Feedback Loop for Article Timeline
 - **Status:** `UNDER REVIEW` (Awaiting founder selection before implementation)
 - **Release / Commits:** `Pre-implementation` (Analysis requested at `2026-12-12 08:01:55 +0530`)

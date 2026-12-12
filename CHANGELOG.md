@@ -7,6 +7,14 @@ This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a C
 
 ---
 
+## [1.5.0] - 2026-12-12
+
+### Improved
+- **Obsidian Glass Visual Redesign & Fluid Motion**: Upgraded CoreFeed across the homepage, Reading Room (`/explore`), workspace feed, intelligence drawers, and sign-in screen to a crisp Obsidian Glass dark surface (with one-click **Obsidian | Studio** light switching), cursor-lit card surfaces, sliding spring-physics vertical tabs, and an interactive 3D spatial preview deck with a built-in Pause/Play motion toggle.
+- **Reworked 3-Voice Typography & Fluid Sizing**: Upgraded from generic single-font text to a sculpted pairing of **Space Grotesk** for display & article headlines, **Plus Jakarta Sans** for clean UI & reading prose, and **JetBrains Mono** for timestamps, tags, read times, and live telemetry.
+
+---
+
 ## [1.4.2] - 2026-12-12
 
 ### Improved

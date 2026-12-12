@@ -1,18 +1,37 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Space_Grotesk, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const inter = Inter({ subsets: ["latin"] });
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "CoreFeed — Technical Intelligence Across Engineering & Applied Science",
   description:
-    "Read real engineering blogs and peer-reviewed scientific publications across AI & Systems, Silicon, Energy & Chemistry, Bioengineering, and Frontier Sciences — zero login required to browse.",
+    "Read real engineering blogs, arXiv preprints, and open-source releases across AI & Systems, Silicon, Energy, Bioengineering, and Space — connected in time with zero noise.",
   applicationName: "CoreFeed",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "CoreFeed",
   },
   icons: {
@@ -28,14 +47,15 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAF9F6" },
-    { media: "(prefers-color-scheme: dark)", color: "#0E1116" },
+    { media: "(prefers-color-scheme: dark)", color: "#05070B" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F9FC" },
   ],
   width: "device-width",
   initialScale: 1,
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('corefeed-editorial-theme');if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}else{document.documentElement.classList.remove('dark');document.documentElement.style.colorScheme='light';}}catch(e){}})();`;
+// Default to Linear/Vercel Obsidian Glass (dark) unless user explicitly saved Studio Light
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('corefeed-editorial-theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.style.colorScheme='light';}else{document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}}catch(e){document.documentElement.classList.add('dark');}})();`;
 
 export default function RootLayout({
   children,
@@ -43,13 +63,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`dark ${spaceGrotesk.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body
-        className={`${inter.className} bg-[#FAF9F6] dark:bg-[#0E1116] text-stone-900 dark:text-slate-100 min-h-screen antialiased transition-colors`}
-      >
+      <body className="font-sans bg-[#F7F9FC] dark:bg-[#05070B] text-slate-900 dark:text-slate-100 min-h-screen antialiased selection:bg-sky-500/25 selection:text-sky-200 transition-colors duration-200">
         <Providers>{children}</Providers>
       </body>
     </html>

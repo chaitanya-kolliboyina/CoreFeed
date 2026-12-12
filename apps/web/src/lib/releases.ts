@@ -17,6 +17,27 @@ export interface ReleaseEntry {
  */
 export const PUBLIC_RELEASES: ReleaseEntry[] = [
   {
+    version: "v1.5.0",
+    date: "December 12, 2026",
+    title: "Obsidian Glass Redesign, Reworked Typography & 3D Spatial Motion",
+    summary:
+      "A faster, cleaner, high-contrast Obsidian Glass design language paired with reworked three-voice typography and fluid 60fps interactive depth across every page.",
+    changes: [
+      {
+        category: "Improved",
+        text: "Obsidian Glass dark surfaces with top-lit borders, cursor-tracked card lighting, sliding spring vertical tabs, and one-click Obsidian / Studio light mode switching.",
+      },
+      {
+        category: "Improved",
+        text: "Reworked 3-voice typography pairing Space Grotesk headlines, Plus Jakarta Sans reading prose, and JetBrains Mono metadata with fluid responsive sizing.",
+      },
+      {
+        category: "New",
+        text: "Interactive 3D spatial preview deck and ambient constellation canvas on the homepage with a Pause/Play motion control and full reduced-motion accessibility.",
+      },
+    ],
+  },
+  {
     version: "v1.4.2",
     date: "December 12, 2026",
     title: "Publisher-Friendly Article Intelligence Drawer",

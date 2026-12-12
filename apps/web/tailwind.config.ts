@@ -10,15 +10,10 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        serif: [
-          '"Iowan Old Style"',
-          '"Palatino Linotype"',
-          "Palatino",
-          "Georgia",
-          "Cambria",
-          '"Times New Roman"',
-          "serif",
-        ],
+        sans: ["var(--font-sans)", "system-ui", "-apple-system", "sans-serif"],
+        display: ["var(--font-display)", "var(--font-sans)", "system-ui", "sans-serif"],
+        serif: ["var(--font-display)", "var(--font-sans)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       colors: {
         canvas: "var(--cf-canvas)",
@@ -27,6 +22,7 @@ const config: Config = {
         borderline: "var(--cf-border)",
         ink: "var(--cf-ink)",
         muted: "var(--cf-muted)",
+        accent: "var(--cf-accent)",
       },
     },
   },

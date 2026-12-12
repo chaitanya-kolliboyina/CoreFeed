@@ -167,7 +167,7 @@ export default async function RootPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#FAF9F6] dark:bg-[#0E1116] text-stone-900 dark:text-slate-100 overflow-x-hidden">
+    <main className="min-h-screen bg-[#F7F9FC] dark:bg-[#05070B] text-slate-900 dark:text-slate-100 overflow-x-hidden">
       <LandingView
         isLoggedIn={isLoggedIn}
         totalSources={totalSources}

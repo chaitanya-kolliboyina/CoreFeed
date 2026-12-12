@@ -6,6 +6,18 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-12 — v1.5.0 (Linear/Vercel Obsidian Glass Redesign, 3-Voice Typography & 60fps 3D Spatial Motion)
+* **Typography & Token Architecture (`layout.tsx`, `tailwind.config.ts`, `globals.css`, `ThemeProvider.tsx`)**:
+  * Replaced single-font `Inter` with a reworked 3-voice self-hosted `next/font/google` stack: **`Space Grotesk`** (`--font-display`, tight `-0.032em` tracking + `text-wrap: balance`), **`Plus Jakarta Sans`** (`--font-sans`), and **`JetBrains Mono`** (`--font-mono`, `tabular-nums`), with fluid `clamp()` display scaling and Astryx-inspired semantic CSS tokens (`--cf-*`) + CSS `linear()` spring easing.
+  * Switched default theme to **Obsidian Glass (Dark)** (`#05070B` canvas, top-lit specular glass bevels, electric sapphire/indigo/emerald signals) while preserving the instant **Obsidian | Studio** toggle (`#F7F9FC` daylight high-contrast mode).
+* **60fps Zero-WebGL 3D Motion Components (`apps/web/src/components/motion/`)**:
+  * `AmbientConstellation.tsx`: 60fps `<canvas>` specular top-down beam + 3D rotating Fibonacci knowledge-constellation sphere with WCAG Pause/Play control and `prefers-reduced-motion` support.
+  * `SpatialHeroDeck.tsx`: 4-plane spring-interpolated (`requestAnimationFrame` lerp) 3D perspective workspace deck displaying real live Neon DB articles with interactive `3D Deck | Timeline Layer | Signal Layer` Z-axis focus controls.
+  * `SpotlightCard.tsx`: Zero-re-render cursor-tracked specular surface & border lighting wrapper.
+* **Cohesive Surface Upgrade (`LandingView.tsx`, `ExploreView.tsx`, `ArticleCard.tsx`, `ReaderDrawer.tsx`, `GuestReaderDrawer.tsx`, `LoginForm.tsx`, `BrandMark.tsx`)**:
+  * Upgraded landing page with `AmbientConstellation`, `SpatialHeroDeck`, sliding spring-physics vertical pill tabs, and cursor-lit cards; upgraded `/explore`, `/feed` cards, both intelligence drawers, and `/login` to matching Obsidian Glass & reworked 3-voice typography.
+  * Logged full Meta Astryx compatibility & visual system tradeoff analysis in `docs/internal/DECISIONS_AND_TRADEOFFS.md` (`DTR-019`).
+
 ### 2026-12-12 — Internal Decisions, Analysis & Tradeoffs Ledger (`docs/internal/DECISIONS_AND_TRADEOFFS.md`)
 * Added private developer-only `docs/internal/DECISIONS_AND_TRADEOFFS.md` containing 18 detailed, reverse-chronological decision & tradeoff records (`DTR-001` through `DTR-018`) anchored to exact `git log` commit timestamps from `2026-08-21 18:45:34 +0530` through `2026-12-12 08:01:55 +0530` (including the pending Pairwise Relevance Feedback analysis).
 * Registered `docs/internal/DECISIONS_AND_TRADEOFFS.md` under the exact same IP-protection boundary and mandatory pre-push maintenance charter as `ALGORITHMS_AND_IP.md`, `DEVLOG.md`, and `ARCHITECTURE.md` across `AGENTS.md`, `CLAUDE.md`, `docs/internal/ARCHITECTURE.md`, `.agents/hooks/pre-push-guard.mjs`, and `.githooks/pre-push`.

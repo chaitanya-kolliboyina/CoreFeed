@@ -6,6 +6,7 @@ import { ArrowRight, BookOpen, ExternalLink, Globe2, Search, X } from "lucide-re
 import { CoreFeedWordmark } from "@/components/BrandMark";
 import { ThemeToggle } from "@/components/ThemeProvider";
 import GuestReaderDrawer, { PublicPreviewPost } from "@/components/GuestReaderDrawer";
+import SpotlightCard from "@/components/motion/SpotlightCard";
 import { FLAGSHIP_VERTICALS } from "@/lib/verticals";
 import { formatRelativeTime, getReadMinutes } from "@/components/feed/types";
 
@@ -119,15 +120,15 @@ export default function ExploreView({
   const currentVerticalMeta = FLAGSHIP_VERTICALS.find((v) => v.id === vertical);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0E1116] text-stone-900 dark:text-slate-100">
-      {/* Sticky Editorial Header */}
-      <header className="sticky top-0 z-40 border-b border-stone-200 dark:border-[#242B38] bg-[#FAF9F6]/95 dark:bg-[#0E1116]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#F7F9FC] dark:bg-[#05070B] text-slate-900 dark:text-slate-100">
+      {/* Sticky Obsidian Glass Header */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 dark:border-white/[0.08] bg-[#F7F9FC]/85 dark:bg-[#05070B]/80 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-4">
             <Link href="/">
               <CoreFeedWordmark />
             </Link>
-            <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-medium text-teal-800 dark:text-teal-300 bg-teal-600/10 border border-teal-700/15 dark:border-teal-400/20 px-2.5 py-0.5 rounded-full">
+            <span className="hidden md:inline-flex items-center gap-1.5 font-mono-meta text-[11px] font-medium text-sky-700 dark:text-sky-300 bg-sky-500/10 border border-sky-500/20 px-2.5 py-0.5 rounded-full">
               Open Reading Room · No Sign-In Required
             </span>
           </div>
@@ -140,13 +141,13 @@ export default function ExploreView({
             className="flex-1 max-w-md"
           >
             <div className="relative">
-              <Search className="w-4 h-4 text-stone-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search real papers & engineering posts..."
-                className="w-full bg-white dark:bg-[#151A22] border border-stone-200 dark:border-[#242B38] rounded-xl pl-9 pr-8 py-1.5 text-xs sm:text-sm text-stone-900 dark:text-slate-100 placeholder-stone-400 dark:placeholder-slate-500 focus:outline-none focus:border-teal-600"
+                className="w-full bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-full pl-9 pr-8 py-2 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-sky-500"
               />
               {searchInput && (
                 <button
@@ -156,7 +157,7 @@ export default function ExploreView({
                     setActiveSearch("");
                   }}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 dark:hover:text-white"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-800 dark:hover:text-white"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -168,7 +169,7 @@ export default function ExploreView({
             <ThemeToggle compact />
             <Link
               href={isLoggedIn ? "/feed" : "/login"}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-stone-900 dark:bg-teal-600 hover:bg-stone-800 dark:hover:bg-teal-500 text-white text-xs font-semibold transition-colors"
+              className="btn-magnetic inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 text-xs font-semibold"
             >
               {isLoggedIn ? "My Feed" : "Personalize"}
               <ArrowRight className="w-3.5 h-3.5" />
@@ -179,29 +180,32 @@ export default function ExploreView({
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {/* Heading + Vertical Selector */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-stone-200 dark:border-[#242B38] pb-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200/80 dark:border-white/[0.08] pb-6">
           <div className="max-w-2xl space-y-1.5">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-teal-700 dark:text-teal-400">
-              Live Technical Index · 100 Verified Publications
+            <p className="font-mono-meta text-[11px] font-semibold uppercase tracking-widest text-sky-700 dark:text-sky-400">
+              Live Technical Index · 116 Verified Publications
             </p>
-            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-stone-900 dark:text-slate-50 tracking-tight">
+            <h1
+              className="font-display-tight font-bold text-slate-950 dark:text-white leading-tight"
+              style={{ fontSize: "clamp(1.85rem, 3.2vw, 2.6rem)" }}
+            >
               {currentVerticalMeta ? currentVerticalMeta.label : "All Technical Editions"}
             </h1>
-            <p className="text-sm text-stone-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed">
               {currentVerticalMeta
                 ? currentVerticalMeta.tagline
-                : "Click any article below to read it immediately — no account needed. Funding announcements and clickbait are automatically filtered behind technical work."}
+                : "Click any article below to inspect its Intelligence Brief & Timeline immediately — no account needed."}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <div className="relative inline-flex items-center">
-              <Globe2 className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 absolute left-3 pointer-events-none" />
+              <Globe2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 absolute left-3 pointer-events-none" />
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
                 aria-label="Filter by region"
-                className="bg-white dark:bg-[#151A22] border border-stone-200 dark:border-[#242B38] rounded-xl pl-8 pr-6 py-1.5 text-xs font-medium text-stone-800 dark:text-slate-200 focus:outline-none focus:border-teal-600"
+                className="bg-white dark:bg-[#0C1018] border border-slate-200 dark:border-white/10 rounded-full pl-8 pr-6 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-sky-500"
               >
                 {REGIONS.map((r) => (
                   <option key={r} value={r}>
@@ -218,10 +222,10 @@ export default function ExploreView({
           <button
             type="button"
             onClick={() => setVertical("all")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition-all ${
               vertical === "all"
-                ? "bg-stone-900 dark:bg-teal-600 border-stone-900 dark:border-teal-600 text-white"
-                : "bg-white dark:bg-[#151A22] border-stone-200 dark:border-[#242B38] text-stone-700 dark:text-slate-300 hover:border-stone-400 dark:hover:border-slate-500"
+                ? "bg-slate-950 dark:bg-white border-slate-950 dark:border-white text-white dark:text-slate-950"
+                : "bg-white/80 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-sky-500/50"
             }`}
           >
             All Editions
@@ -231,10 +235,10 @@ export default function ExploreView({
               key={v.id}
               type="button"
               onClick={() => setVertical(v.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition-all ${
                 vertical === v.id
-                  ? "bg-stone-900 dark:bg-teal-600 border-stone-900 dark:border-teal-600 text-white"
-                  : "bg-white dark:bg-[#151A22] border-stone-200 dark:border-[#242B38] text-stone-700 dark:text-slate-300 hover:border-stone-400 dark:hover:border-slate-500"
+                  ? "bg-slate-950 dark:bg-white border-slate-950 dark:border-white text-white dark:text-slate-950"
+                  : "bg-white/80 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-sky-500/50"
               }`}
             >
               {v.shortLabel}
@@ -248,21 +252,21 @@ export default function ExploreView({
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="bg-white dark:bg-[#151A22] border border-stone-200 dark:border-[#242B38] rounded-2xl p-5 space-y-3 animate-pulse"
+                className="obsidian-glass rounded-2xl p-5 space-y-3 animate-pulse"
               >
-                <div className="h-3 w-1/3 bg-stone-200 dark:bg-[#1C222D] rounded" />
-                <div className="h-5 w-5/6 bg-stone-200 dark:bg-[#1C222D] rounded" />
-                <div className="h-3 w-full bg-stone-200 dark:bg-[#1C222D] rounded" />
-                <div className="h-3 w-2/3 bg-stone-200 dark:bg-[#1C222D] rounded" />
+                <div className="h-3 w-1/3 bg-slate-200 dark:bg-white/10 rounded" />
+                <div className="h-5 w-5/6 bg-slate-200 dark:bg-white/10 rounded" />
+                <div className="h-3 w-full bg-slate-200 dark:bg-white/10 rounded" />
+                <div className="h-3 w-2/3 bg-slate-200 dark:bg-white/10 rounded" />
               </div>
             ))}
           </div>
         ) : posts.length === 0 ? (
-          <div className="bg-white dark:bg-[#151A22] border border-stone-200 dark:border-[#242B38] rounded-2xl p-12 text-center space-y-2 max-w-lg mx-auto">
-            <p className="font-serif text-lg font-bold text-stone-900 dark:text-slate-100">
+          <div className="obsidian-glass rounded-2xl p-12 text-center space-y-2 max-w-lg mx-auto">
+            <p className="font-display-tight text-lg font-bold text-slate-900 dark:text-slate-100">
               No matching technical articles
             </p>
-            <p className="text-xs text-stone-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Try a broader query or switch to All Editions.
             </p>
           </div>
@@ -270,46 +274,54 @@ export default function ExploreView({
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {posts.map((post) => (
-                <article
+                <SpotlightCard
                   key={post.id}
                   onClick={() => setActivePost(post)}
-                  className="group cursor-pointer bg-white dark:bg-[#151A22] border border-stone-200 dark:border-[#242B38] hover:border-teal-600/60 dark:hover:border-teal-400/50 rounded-2xl p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-lg hover:shadow-stone-900/5 dark:hover:shadow-black/30"
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setActivePost(post);
+                    }
+                  }}
+                  className="group cursor-pointer rounded-2xl p-5 flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-slate-400">
-                      <span className="font-semibold text-teal-800 dark:text-teal-300 truncate">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-mono-meta font-semibold text-sky-700 dark:text-sky-400 truncate">
                         {post.source.name}
                       </span>
-                      <span className="flex-shrink-0">
+                      <span className="font-mono-meta text-slate-500 dark:text-slate-400 flex-shrink-0">
                         {formatRelativeTime(post.publishedAt)} · {getReadMinutes(post.wordCount)}
                       </span>
                     </div>
 
-                    <h2 className="font-serif text-[17px] font-bold text-stone-900 dark:text-slate-100 group-hover:text-teal-800 dark:group-hover:text-teal-300 leading-snug line-clamp-3 transition-colors">
+                    <h2 className="font-display-tight text-[1.06rem] font-bold text-slate-950 dark:text-slate-50 group-hover:text-sky-600 dark:group-hover:text-sky-300 leading-snug line-clamp-3 transition-colors">
                       {post.title}
                     </h2>
 
                     {post.excerpt && (
-                      <p className="text-xs text-stone-600 dark:text-slate-400 leading-relaxed line-clamp-3">
+                      <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">
                         {post.excerpt}
                       </p>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-stone-100 dark:border-[#1E2430]">
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200/70 dark:border-white/[0.08]">
                     <div className="flex flex-wrap gap-1.5 min-w-0">
                       {post.tags.slice(0, 2).map((t) => (
                         <span
                           key={t.id}
-                          className="text-[10px] font-medium text-stone-600 dark:text-slate-400 bg-stone-100 dark:bg-[#0E1116] border border-stone-200 dark:border-[#242B38] px-2 py-0.5 rounded-md truncate max-w-[140px]"
+                          className="font-mono-meta text-[10px] font-medium text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/[0.08] px-2 py-0.5 rounded-md truncate max-w-[140px]"
                         >
                           {t.label}
                         </span>
                       ))}
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 dark:text-teal-400">
-                        <BookOpen className="w-3.5 h-3.5" /> Read
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 dark:text-sky-400">
+                        <BookOpen className="w-3.5 h-3.5" /> Brief
                       </span>
                       <a
                         href={post.url}
@@ -317,13 +329,13 @@ export default function ExploreView({
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
                         aria-label="Open original publication"
-                        className="text-stone-400 hover:text-stone-700 dark:hover:text-slate-200 p-0.5"
+                        className="text-slate-400 hover:text-slate-900 dark:hover:text-white p-0.5"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     </div>
                   </div>
-                </article>
+                </SpotlightCard>
               ))}
             </div>
 
@@ -341,7 +353,7 @@ export default function ExploreView({
                       append: true,
                     })
                   }
-                  className="px-6 py-2.5 rounded-xl bg-white dark:bg-[#151A22] border border-stone-200 dark:border-[#242B38] hover:border-teal-600 text-stone-800 dark:text-slate-200 text-xs font-semibold transition-colors disabled:opacity-50"
+                  className="btn-magnetic px-6 py-2.5 rounded-full bg-white dark:bg-white/[0.05] border border-slate-200 dark:border-white/15 hover:border-sky-500 text-slate-900 dark:text-slate-100 text-xs font-semibold disabled:opacity-50"
                 >
                   {loadingMore ? "Loading..." : "Load more technical articles"}
                 </button>

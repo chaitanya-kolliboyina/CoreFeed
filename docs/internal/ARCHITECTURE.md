@@ -14,7 +14,7 @@ CoreFeed/
 │   └── src/
 │       ├── app/                  # Pages (/, /explore, /login, /onboarding, /feed, /settings, /changelog, /offline)
 │       │   └── api/              # Authenticated & public (/api/explore) REST endpoints + Vercel Cron ingest
-│       ├── components/           # BrandMark.tsx, ThemeProvider.tsx, GuestReaderDrawer.tsx, feed/*, PwaRegistrar.tsx
+│       ├── components/           # BrandMark.tsx, ThemeProvider.tsx, GuestReaderDrawer.tsx, motion/* (AmbientConstellation, SpatialHeroDeck, SpotlightCard), feed/*, PwaRegistrar.tsx
 │       └── lib/                  # auth.ts, password.ts, contentSignal.ts, verticals.ts, feed.ts, attention.ts, search.ts, ingest.ts, releases.ts
 ├── apps/extension/               # Manifest V3 Chrome/Edge/Brave New-Tab launcher extension
 ├── packages/db/                  # Prisma schema, Neon client Proxy, taxonomy.ts, classifier.ts, contentPolicy.ts, seed.ts

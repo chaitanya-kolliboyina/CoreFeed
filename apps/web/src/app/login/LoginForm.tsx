@@ -135,11 +135,15 @@ export default function LoginForm({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0E1116] flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute top-6 left-6 right-6 flex items-center justify-between">
+    <div className="min-h-screen bg-[#F7F9FC] dark:bg-[#05070B] flex flex-col items-center justify-center p-4 relative overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[720px] h-[360px] rounded-full bg-sky-500/15 dark:bg-sky-400/12 blur-3xl"
+      />
+      <div className="absolute top-6 left-6 right-6 flex items-center justify-between z-10">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs font-medium text-stone-600 dark:text-slate-400 hover:text-stone-950 dark:hover:text-white transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to home
@@ -147,7 +151,7 @@ export default function LoginForm({
         <div className="flex items-center gap-3">
           <Link
             href="/explore"
-            className="text-xs font-semibold text-teal-800 dark:text-teal-300 hover:underline"
+            className="text-xs font-semibold text-sky-700 dark:text-sky-400 hover:underline"
           >
             Browse without signing in →
           </Link>
@@ -155,16 +159,16 @@ export default function LoginForm({
         </div>
       </div>
 
-      <div className="relative max-w-md w-full bg-white dark:bg-[#151A22] border border-stone-200 dark:border-[#242B38] p-7 sm:p-8 rounded-2xl shadow-xl flex flex-col items-center mt-10">
-        <div className="w-11 h-11 rounded-xl bg-teal-600/10 border border-teal-700/20 dark:border-teal-400/25 text-stone-900 dark:text-slate-100 flex items-center justify-center mb-4">
+      <div className="relative z-10 max-w-md w-full obsidian-glass p-7 sm:p-8 rounded-3xl flex flex-col items-center mt-10">
+        <div className="w-11 h-11 rounded-2xl bg-sky-500/10 border border-sky-500/25 text-slate-900 dark:text-white flex items-center justify-center mb-4">
           <CoreFeedMark className="w-6 h-6" />
         </div>
 
-        <h1 className="font-serif text-2xl font-bold text-stone-950 dark:text-white tracking-tight mb-1 text-center">
+        <h1 className="font-display-tight text-2xl sm:text-[26px] font-bold text-slate-950 dark:text-white mb-1 text-center">
           {mode === "signin" ? "Sign in to CoreFeed" : "Create your CoreFeed account"}
         </h1>
-        <p className="text-stone-600 dark:text-slate-400 text-xs sm:text-sm text-center mb-5">
-          Personalize your Core Specialty &amp; Skills to Learn, save highlights, and add custom journals.
+        <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm text-center mb-5">
+          Personalize your Core Stack &amp; Skills to Learn, save takeaways, and add custom journals.
         </p>
 
         {/* Error Alert */}
@@ -272,7 +276,7 @@ export default function LoginForm({
           <button
             type="submit"
             disabled={busyProvider !== null}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-stone-900 dark:bg-teal-600 hover:bg-stone-800 dark:hover:bg-teal-500 text-white transition-colors disabled:opacity-60"
+            className="btn-magnetic w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-sm font-semibold bg-slate-950 dark:bg-white text-white dark:text-slate-950 disabled:opacity-60"
           >
             {busyProvider === "email-password" && <Loader2 className="w-4 h-4 animate-spin" />}
             {mode === "signin" ? "Sign In with Email" : "Create Free Account"}
