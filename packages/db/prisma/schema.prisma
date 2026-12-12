@@ -99,21 +99,23 @@ model UserTag {
 }
 
 model Source {
-  id           String       @id @default(cuid())
-  name         String
-  feedUrl      String       @unique
-  siteUrl      String
-  region       String       @default("Global")
-  hasFullFeed  Boolean      @default(false)
-  syncTier     String       @default("standard") // "fast" (2h) | "daily" (2-3x/day) | "standard" (6-8h)
-  etag         String?
-  lastModified String?
-  lastSyncedAt DateTime?
-  tags         SourceTag[]
-  posts        Post[]
-  followers    UserSource[]
+  id            String       @id @default(cuid())
+  name          String
+  feedUrl       String       @unique
+  siteUrl       String
+  region        String       @default("Global")
+  hasFullFeed   Boolean      @default(false)
+  contentPolicy String       @default("excerpt_only") // "open" (arXiv/bioRxiv/GH Releases/CC-BY/Gov PD) | "excerpt_only"
+  syncTier      String       @default("standard") // "fast" (2h) | "daily" (2-3x/day) | "standard" (6-8h)
+  etag          String?
+  lastModified  String?
+  lastSyncedAt  DateTime?
+  tags          SourceTag[]
+  posts         Post[]
+  followers     UserSource[]
 
   @@index([syncTier])
+  @@index([contentPolicy])
 }
 
 model SourceTag {

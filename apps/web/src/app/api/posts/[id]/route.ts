@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@repo/db";
+import { prisma, isOpenContentPolicy } from "@repo/db";
 
 export async function GET(
   _request: Request,
@@ -22,6 +22,11 @@ export async function GET(
         reflectionPrompt: true,
         author: true,
         wordCount: true,
+        source: {
+          select: {
+            contentPolicy: true,
+          },
+        },
       },
     });
 
@@ -29,11 +34,25 @@ export async function GET(
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
 
-    return NextResponse.json(post, {
-      headers: {
-        "Cache-Control": "private, max-age=300",
+    const contentPolicy = post.source?.contentPolicy || "excerpt_only";
+    const allowInAppContent = isOpenContentPolicy(contentPolicy);
+
+    return NextResponse.json(
+      {
+        id: post.id,
+        contentPolicy,
+        contentHtml: allowInAppContent ? post.contentHtml : null,
+        excerpt: post.excerpt,
+        reflectionPrompt: post.reflectionPrompt,
+        author: post.author,
+        wordCount: post.wordCount,
       },
-    });
+      {
+        headers: {
+          "Cache-Control": "private, max-age=300",
+        },
+      }
+    );
   } catch (error: unknown) {
     const err = error as Error;
     return NextResponse.json(

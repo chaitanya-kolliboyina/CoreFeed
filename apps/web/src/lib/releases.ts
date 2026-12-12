@@ -17,6 +17,23 @@ export interface ReleaseEntry {
  */
 export const PUBLIC_RELEASES: ReleaseEntry[] = [
   {
+    version: "v1.4.2",
+    date: "December 12, 2026",
+    title: "Publisher-Friendly Article Intelligence Drawer",
+    summary:
+      "Open-access research abstracts and open-source release notes open natively in-app while copyrighted blogs link directly to their publishers alongside your takeaways, timelines, and threads.",
+    changes: [
+      {
+        category: "Improved",
+        text: "In-app reader opens full open-access abstracts and open-source release changelogs (arXiv, bioRxiv, GitHub Releases, PLOS, NASA/NREL) with text-selection highlighting.",
+      },
+      {
+        category: "Improved",
+        text: "Company engineering blogs and commercial publications display an attributed Article Intelligence Brief with a direct 'Read Full Article on [Publisher]' link, one-click Takeaway logging, Article Timelines, and Insight Threads.",
+      },
+    ],
+  },
+  {
     version: "v1.4.1",
     date: "December 11, 2026",
     title: "Tiered Feed Refresh & Faster Sync",

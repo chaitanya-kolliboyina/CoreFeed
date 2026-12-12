@@ -3,6 +3,8 @@ import {
   classifyArticle,
   buildTermVector,
   generateReflectionPrompt,
+  isOpenContentPolicy,
+  trimAttributedExcerpt,
 } from "@repo/db";
 
 const FEED_TIMEOUT_MS = 8_000;
@@ -124,7 +126,7 @@ export function parseFeedXml(xml: string, defaultAuthor: string): ParsedFeedItem
     const rawHtml =
       extractTagContent(block, ["content:encoded", "content", "description", "summary"]) || "";
     const plainText = stripHtml(rawHtml);
-    const excerpt = plainText.slice(0, 280) + (plainText.length > 280 ? "..." : "");
+    const excerpt = trimAttributedExcerpt(plainText);
     const wordCount = plainText ? Math.max(80, plainText.split(/\s+/).length) : 250;
     const author =
       stripHtml(extractTagContent(block, ["dc:creator", "author", "name"])) || defaultAuthor;
@@ -136,7 +138,7 @@ export function parseFeedXml(xml: string, defaultAuthor: string): ParsedFeedItem
       author,
       publishedAt,
       excerpt,
-      contentHtml: rawHtml.length > 400 ? rawHtml : null,
+      contentHtml: rawHtml.trim().length > 80 ? rawHtml : null,
       imageUrl,
       wordCount,
     });
@@ -250,6 +252,7 @@ export async function syncLiveFeeds(
         const classified = classifyArticle(item.title, item.excerpt);
         const termVector = buildTermVector(item.title, item.excerpt);
         const reflectionPrompt = generateReflectionPrompt(item.title, classified);
+        const allowInAppContent = isOpenContentPolicy(source.contentPolicy);
 
         const created = await prisma.post.create({
           data: {
@@ -259,7 +262,7 @@ export async function syncLiveFeeds(
             author: item.author,
             publishedAt: item.publishedAt,
             excerpt: item.excerpt,
-            contentHtml: item.contentHtml,
+            contentHtml: allowInAppContent ? item.contentHtml : null,
             imageUrl: item.imageUrl,
             wordCount: item.wordCount,
             termVector,

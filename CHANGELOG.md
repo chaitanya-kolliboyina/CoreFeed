@@ -7,6 +7,13 @@ This project adheres to [Semantic Versioning](https://semver.org/) and [Keep a C
 
 ---
 
+## [1.4.2] - 2026-12-12
+
+### Improved
+- **Publisher-Friendly Article Intelligence Drawer (License-Aware Hybrid)**: Open-access research abstracts and open-source release notes (arXiv, bioRxiv, GitHub Releases, PLOS, NASA/NREL) render directly in-app with one-click highlighting, while company engineering blogs and commercial publications display an attributed Intelligence Brief with a direct **"Read Full Article on [Publisher]"** link, quick Takeaway logging, Article Timelines, and Insight Threads.
+
+---
+
 ## [1.4.1] - 2026-12-11
 
 ### Improved

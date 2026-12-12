@@ -49,6 +49,7 @@ export async function GET(request: Request) {
           feedUrl: true,
           region: true,
           hasFullFeed: true,
+          contentPolicy: true,
         },
       },
       tags: {
@@ -133,6 +134,7 @@ export async function GET(request: Request) {
           name: post.source.name,
           siteUrl: post.source.siteUrl,
           region: post.source.region,
+          contentPolicy: post.source.contentPolicy,
         },
         tags: sortedTags.slice(0, 4).map((t) => ({
           id: t.tag.id,

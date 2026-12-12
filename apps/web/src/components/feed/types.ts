@@ -31,6 +31,7 @@ export interface PostItem {
     name: string;
     siteUrl: string;
     region?: string;
+    contentPolicy?: "open" | "excerpt_only" | string;
   };
   tags: {
     id: string;

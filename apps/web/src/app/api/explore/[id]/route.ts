@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@repo/db";
+import { prisma, isOpenContentPolicy } from "@repo/db";
 
 export async function GET(
   _request: Request,
@@ -23,6 +23,7 @@ export async function GET(
             name: true,
             siteUrl: true,
             region: true,
+            contentPolicy: true,
           },
         },
       },
@@ -32,11 +33,21 @@ export async function GET(
       return NextResponse.json({ error: "Article not found" }, { status: 404 });
     }
 
-    return NextResponse.json(post, {
-      headers: {
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+    const contentPolicy = post.source?.contentPolicy || "excerpt_only";
+    const allowInAppContent = isOpenContentPolicy(contentPolicy);
+
+    return NextResponse.json(
+      {
+        ...post,
+        contentPolicy,
+        contentHtml: allowInAppContent ? post.contentHtml : null,
       },
-    });
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        },
+      }
+    );
   } catch (error) {
     console.error("Public article fetch error:", error);
     return NextResponse.json({ error: "Failed to load article" }, { status: 500 });

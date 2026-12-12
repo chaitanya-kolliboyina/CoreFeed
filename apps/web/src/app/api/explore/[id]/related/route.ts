@@ -45,7 +45,7 @@ export async function GET(
       reflectionPrompt: true,
       termVector: true,
       source: {
-        select: { id: true, name: true, siteUrl: true, feedUrl: true, region: true },
+        select: { id: true, name: true, siteUrl: true, feedUrl: true, region: true, contentPolicy: true },
       },
       tags: {
         select: {
@@ -107,6 +107,7 @@ export async function GET(
         name: p.source.name,
         siteUrl: p.source.siteUrl,
         region: p.source.region,
+        contentPolicy: p.source.contentPolicy,
       },
       tags: p.tags.slice(0, 4).map((pt: { tag: { id: string; slug: string; label: string; domain: string } }) => ({
         id: pt.tag.id,

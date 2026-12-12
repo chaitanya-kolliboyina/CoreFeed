@@ -17,7 +17,7 @@ CoreFeed/
 │       ├── components/           # BrandMark.tsx, ThemeProvider.tsx, GuestReaderDrawer.tsx, feed/*, PwaRegistrar.tsx
 │       └── lib/                  # auth.ts, password.ts, contentSignal.ts, verticals.ts, feed.ts, attention.ts, search.ts, ingest.ts, releases.ts
 ├── apps/extension/               # Manifest V3 Chrome/Edge/Brave New-Tab launcher extension
-├── packages/db/                  # Prisma schema, Neon client Proxy, taxonomy.ts, classifier.ts, seed.ts
+├── packages/db/                  # Prisma schema, Neon client Proxy, taxonomy.ts, classifier.ts, contentPolicy.ts, seed.ts
 ├── packages/ingest/              # Full CLI RSS + Readability ingestion worker (GitHub Actions)
 ├── scripts/                      # Automated verify-all.sh (tests + typecheck + IP/SW hygiene)
 ├── .agents/                      # Antigravity lifecycle hooks (pre-push & stop doc guards)
@@ -32,7 +32,7 @@ CoreFeed/
 ## 2. Performance & Zero-Hang Architecture
 
 ### 2.1 Database Indexing Strategy (`packages/db/prisma/schema.prisma`)
-* `Source`: `@@index([syncTier])` — accelerates tiered ingestion queries (`fast`, `daily`, `standard`) and tracks `etag`, `lastModified`, `lastSyncedAt` for HTTP `304 Not Modified` feed caching.
+* `Source`: `@@index([syncTier])` and `@@index([contentPolicy])` — accelerates tiered ingestion queries (`fast`, `daily`, `standard`), tracks `etag`/`lastModified`/`lastSyncedAt` for HTTP `304` feed caching, and enforces license-aware hybrid storage (`open` vs. `excerpt_only`).
 * `Post`: `@@index([publishedAt(sort: Desc)])` and `@@index([sourceId, publishedAt(sort: Desc)])` — accelerates global newest-first scans and per-channel feeds.
 * `PostTag`: `@@index([tagId])` — accelerates topic/domain join filtering.
 * `Tag`: `@@index([domain])`, `@@index([pillar])` — accelerates 20-domain filters.
@@ -42,10 +42,11 @@ CoreFeed/
 * `CustomFeed`: `@@index([userId, createdAt(sort: Desc)])` — accelerates pinned custom feed sidebar hydration.
 * Prisma stdout query logging is disabled by default (`PRISMA_LOG_QUERIES=true` opt-in) to avoid I/O overhead in production.
 
-### 2.2 Payload Trimming & On-Demand Reader Hydration
-* List endpoints (`/api/feed`, `/api/history`, `/api/posts/[id]/related`) **never select `Post.contentHtml`**, cutting Neon DB wire transfer and JSON payload size by ~85%.
-* Full `contentHtml` is loaded lazily via `GET /api/posts/[id]` (`Cache-Control: private, max-age=300`).
-* Hovering or focusing an `ArticleCard` triggers `handlePrefetchPost(postId)`, populating an in-memory map before click so opening `ReaderDrawer` renders immediately (~0ms).
+### 2.2 Payload Trimming, License-Aware Storage & On-Demand Hydration
+* List endpoints (`/api/feed`, `/api/history`, `/api/explore`, `/api/posts/[id]/related`) **never select `Post.contentHtml`**, cutting Neon DB wire transfer and JSON payload size by ~85%.
+* **License-Aware Hybrid Storage (`packages/db/contentPolicy.ts`)**: Only explicitly open-access, public-domain, or open-source release feeds (`contentPolicy: "open"` — arXiv, bioRxiv, GitHub Releases, PLOS CC-BY, NASA/NREL) persist cleaned `contentHtml`. All copyrighted publisher blogs (`contentPolicy: "excerpt_only"`) persist attributed ≤260-char excerpts + metadata only (`contentHtml: null`).
+* `GET /api/posts/[id]` and `GET /api/explore/[id]` enforce `contentPolicy === "open"` before returning `contentHtml`.
+* `FeedView.tsx` triggers hover-prefetch (`handlePrefetchPost`) exclusively for `open` sources, eliminating unnecessary detail fetches for `excerpt_only` cards.
 
 ### 2.3 Zero-Waterfall Rendering & Instant Tab Switching
 * **SSR Initial Hydration**: `apps/web/src/app/feed/page.tsx` computes and passes the first 18 ranked posts directly from the server, eliminating the initial blank-page fetch waterfall.
@@ -64,14 +65,14 @@ CoreFeed/
 | `/api/tags` | GET | Full 20-domain / 51-subtopic taxonomy |
 | `/api/onboarding` | POST | Save `coreTags`, `learningTags` (`UserTag.intent`), and `dailyGoal` |
 | `/api/explore` | GET | Public read-only live technical feed (`vertical`, `region`, `search`, `cursor`, omits `contentHtml`) |
-| `/api/explore/[id]` | GET | Public lazy-loaded full cleaned article HTML for zero-login Reader Drawer |
+| `/api/explore/[id]` | GET | Public lazy-loaded detail (returns `contentHtml` strictly for `open` sources) |
 | `/api/explore/[id]/related` | GET | Public Temporal Lineage (Newer Updates, Foundational Predecessors, Cross-Domain Bridges) |
 | `/api/feed` | GET | Ranked & filtered feed (`tab`, `focus`, `domain`, `region`, `sourceId`, `folder`, `search`, `sort`, `seed`, `hideRead`, `cursor`) |
 | `/api/highlights` | GET/POST | List/search Engineering Notebook highlights or save passage quote + note (`+10–15 XP`) |
 | `/api/highlights/[id]` | DELETE | Remove a saved highlight |
 | `/api/custom-feeds` | GET/POST | List or pin custom domain/region/search feeds to the sidebar |
 | `/api/custom-feeds/[id]` | DELETE | Unpin a custom feed |
-| `/api/posts/[id]` | GET | On-demand cleaned article `contentHtml` for Reader Drawer |
+| `/api/posts/[id]` | GET | On-demand article detail (returns `contentHtml` strictly for `open` sources) |
 | `/api/posts/[id]/related` | GET | TF-IDF scaled attention Continuations + Cross-Domain Bridges |
 | `/api/posts/[id]/read` | POST | Log read event, award passive XP (`+5`), update Weekend-Grace streak |
 | `/api/posts/[id]/like` | POST | Toggle post like |

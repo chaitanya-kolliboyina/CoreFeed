@@ -2056,7 +2056,7 @@ export default function FeedView({
                     layout={layoutMode}
                     existingFolders={bookmarkFolders.map((f) => f.label)}
                     onOpenReader={(p) => handleOpenReader(p, false)}
-                    onPrefetch={handlePrefetchPost}
+                    onPrefetch={post.source.contentPolicy === "open" ? handlePrefetchPost : undefined}
                     onOpenComments={(p) => handleOpenReader(p, true)}
                     onLike={handleLike}
                     onRepost={handleRepost}

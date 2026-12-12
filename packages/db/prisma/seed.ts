@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { TAXONOMY_TAGS } from '../taxonomy';
+import { resolveContentPolicy } from '../contentPolicy';
 
 const prisma = new PrismaClient();
 
@@ -1087,6 +1088,7 @@ async function main() {
     });
 
     const syncTier = resolveSeedSyncTier(src);
+    const contentPolicy = resolveContentPolicy(src.feedUrl);
 
     if (!existing) {
       await prisma.source.create({
@@ -1096,6 +1098,7 @@ async function main() {
           feedUrl: src.feedUrl,
           region: src.region,
           hasFullFeed: src.hasFullFeed,
+          contentPolicy,
           syncTier,
           tags: {
             create: validTagIds.map((tagId) => ({ tagId })),
@@ -1110,6 +1113,7 @@ async function main() {
           siteUrl: src.siteUrl,
           region: src.region,
           hasFullFeed: src.hasFullFeed,
+          contentPolicy,
           syncTier,
         },
       });
@@ -1120,7 +1124,26 @@ async function main() {
     }
   }
 
-  console.log(`Synced ${VERIFIED_SOURCES.length} live-verified global sources.`);
+  // 4. Enforce license-aware storage: remove previously stored full HTML for excerpt_only sources
+  const purged = await prisma.post.updateMany({
+    where: {
+      contentHtml: { not: null },
+      source: { contentPolicy: 'excerpt_only' },
+    },
+    data: { contentHtml: null },
+  });
+
+  const openSourcesCount = VERIFIED_SOURCES.filter(
+    (s) => resolveContentPolicy(s.feedUrl) === 'open'
+  ).length;
+  console.log(
+    `Synced ${VERIFIED_SOURCES.length} live-verified global sources (${openSourcesCount} open-access/release in-app, ${VERIFIED_SOURCES.length - openSourcesCount} publisher excerpt-only).`
+  );
+  if (purged.count > 0) {
+    console.log(
+      `Purged stored full contentHtml from ${purged.count} excerpt_only publisher posts (metadata, excerpts, and timelines preserved).`
+    );
+  }
   console.log('Seeding finished.');
 }
 

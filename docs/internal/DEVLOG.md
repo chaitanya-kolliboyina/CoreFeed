@@ -6,6 +6,17 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-12 — v1.4.2 (License-Aware Hybrid Content Policy & Publisher-Friendly Article Intelligence Drawer)
+* **Schema & Shared Policy Module (`packages/db/prisma/schema.prisma`, `packages/db/contentPolicy.ts`, `packages/db/prisma/seed.ts`)**:
+  * Added `Source.contentPolicy` (`"open"` | `"excerpt_only"`, indexed) and exported `resolveContentPolicy`, `isOpenContentPolicy`, and `trimAttributedExcerpt` from `@repo/db`.
+  * Classified all **116 verified sources** via `db:seed`: **20 `open` sources** (arXiv API, bioRxiv, open-source GitHub Releases/commits, CC-BY PLOS, and US public-domain NASA/NREL) render full abstracts/changelogs in-app; **96 `excerpt_only` publisher blogs & commercial journals** store short attributed excerpts (≤260 chars) + metadata only.
+  * Purged **1,454** previously stored full third-party `contentHtml` blobs from `excerpt_only` posts in Neon DB while keeping all titles, excerpts, `termVector`, `reflectionPrompt`, tags, highlights, threads, and timelines intact (~80% DB storage reduction).
+* **License-Aware Ingestion & API Enforcement (`packages/ingest/index.ts`, `apps/web/src/lib/ingest.ts`, `/api/sources/submit`, `/api/posts/[id]`, `/api/explore/[id]`)**:
+  * Ingestion workers skip Readability HTML extraction and persist `contentHtml: null` for `excerpt_only` sources; API detail routes enforce defense-in-depth by gating `contentHtml` on `contentPolicy === "open"`.
+  * `FeedView.tsx` skips hover-prefetching `/api/posts/[id]` for `excerpt_only` cards, eliminating redundant DB reads on hover.
+* **Article Intelligence Drawers (`ReaderDrawer.tsx`, `GuestReaderDrawer.tsx`, `LandingView.tsx`)**:
+  * Upgraded both drawers to display an editorial **Article Intelligence Brief** with attributed excerpt, prominent *"Read Full Article on [Publisher] ↗"* outbound CTA, quick *"Log a Takeaway"* action, Article Timeline, Insight Threads, and publisher copyright attribution notice — while preserving full in-app reading and text-selection highlighting for `open` research abstracts and release notes.
+
 ### 2026-12-11 — v1.4.1 (Tiered Ingestion Schedule & HTTP 304 Conditional Feed Caching)
 * **Schema (`packages/db/prisma/schema.prisma`)**: Added `Source.syncTier` (`fast` | `daily` | `standard`, indexed), `etag`, `lastModified`, and `lastSyncedAt`; pushed to Neon DB via `db:push` and backfilled all 116 sources via `db:seed`.
 * **Conditional HTTP Caching (`packages/ingest/index.ts`, `apps/web/src/lib/ingest.ts`, `/api/ingest`)**:

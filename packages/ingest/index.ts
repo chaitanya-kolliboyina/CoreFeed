@@ -6,6 +6,8 @@ import {
   classifyArticle,
   buildTermVector,
   generateReflectionPrompt,
+  isOpenContentPolicy,
+  trimAttributedExcerpt,
 } from '@repo/db';
 
 export const DEFAULT_MAX_AGE_DAYS = 90;
@@ -288,13 +290,15 @@ export async function runIngestion(
           continue;
         }
 
-        const isLongFeed = rawContent.length > 1000;
+        const isOpenSource = isOpenContentPolicy(source.contentPolicy);
         let contentHtml: string | null = null;
         let wordCount: number | null = null;
         let plainBody = '';
         let excerpt = (item.contentSnippet || '').replace(/\s+/g, ' ').trim();
 
-        if ((source.hasFullFeed || isLongFeed) && rawContent) {
+        if (isOpenSource && rawContent && rawContent.trim().length > 80) {
+          // Open-access abstracts (arXiv, bioRxiv, PLOS), public-domain NASA/NREL,
+          // and open-source GitHub release changelogs render cleanly in-app.
           const cleaned = cleanHtml(rawContent, item.link);
           contentHtml = cleaned.contentHtml;
           wordCount = cleaned.wordCount;
@@ -302,20 +306,23 @@ export async function runIngestion(
           if (!excerpt) {
             excerpt = cleaned.excerpt;
           }
-        }
-
-        if (!excerpt && rawContent) {
+        } else if (rawContent) {
+          // Publisher-friendly excerpt-only mode: never persist full third-party HTML.
+          // Strip tags in memory strictly for classification, word-count estimate, and short excerpt.
           plainBody = rawContent.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-          excerpt = plainBody;
+          if (!excerpt) {
+            excerpt = plainBody;
+          }
         }
 
-        if (!wordCount && rawContent) {
+        if (!wordCount && (plainBody || rawContent)) {
           const plain = plainBody || rawContent.replace(/<[^>]+>/g, ' ').trim();
-          wordCount = plain ? plain.split(/\s+/).length : 250;
+          wordCount = plain ? Math.max(80, plain.split(/\s+/).length) : 250;
         }
 
-        const classified = classifyArticle(title, excerpt, plainBody);
-        const termVector = buildTermVector(title, excerpt, plainBody);
+        const attributedExcerpt = trimAttributedExcerpt(excerpt);
+        const classified = classifyArticle(title, attributedExcerpt, plainBody);
+        const termVector = buildTermVector(title, attributedExcerpt, plainBody);
         const reflectionPrompt = generateReflectionPrompt(title, classified);
 
         let post: { id: string };
@@ -327,7 +334,7 @@ export async function runIngestion(
               url: item.link,
               author: item.creator || (item as { author?: string }).author || source.name,
               publishedAt,
-              excerpt: excerpt.slice(0, 300),
+              excerpt: attributedExcerpt,
               contentHtml,
               imageUrl,
               wordCount: wordCount || 300,

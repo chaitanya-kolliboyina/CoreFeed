@@ -6,6 +6,8 @@ import {
   classifyArticle,
   buildTermVector,
   generateReflectionPrompt,
+  resolveContentPolicy,
+  isOpenContentPolicy,
 } from "@repo/db";
 import { parseFeedXml } from "@/lib/ingest";
 
@@ -104,15 +106,18 @@ export async function POST(request: Request) {
       .map((c) => tagIdBySlug.get(c.slug))
       .filter((id): id is string => Boolean(id));
 
+    const contentPolicy = resolveContentPolicy(parsedFeed.toString());
+
     const source = await prisma.source.upsert({
       where: { feedUrl: parsedFeed.toString() },
-      update: { name: cleanName, siteUrl: resolvedSiteUrl, region: cleanRegion },
+      update: { name: cleanName, siteUrl: resolvedSiteUrl, region: cleanRegion, contentPolicy },
       create: {
         name: cleanName,
         feedUrl: parsedFeed.toString(),
         siteUrl: resolvedSiteUrl,
         region: cleanRegion,
         hasFullFeed: parsedItems.some((i) => Boolean(i.contentHtml)),
+        contentPolicy,
         tags: {
           create: sourceTagIds.map((tagId) => ({ tagId })),
         },
@@ -143,6 +148,8 @@ export async function POST(request: Request) {
       const termVector = buildTermVector(item.title, item.excerpt);
       const reflectionPrompt = generateReflectionPrompt(item.title, classified);
 
+      const allowInAppContent = isOpenContentPolicy(source.contentPolicy);
+
       const created = await prisma.post.create({
         data: {
           sourceId: source.id,
@@ -151,7 +158,7 @@ export async function POST(request: Request) {
           author: item.author,
           publishedAt: item.publishedAt,
           excerpt: item.excerpt,
-          contentHtml: item.contentHtml,
+          contentHtml: allowInAppContent ? item.contentHtml : null,
           imageUrl: item.imageUrl,
           wordCount: item.wordCount,
           termVector,

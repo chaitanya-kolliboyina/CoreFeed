@@ -10,6 +10,11 @@ import { evaluateContentSignal } from "../src/lib/contentSignal";
 import { getRelatedArticles } from "../src/lib/attention";
 import { parseFeedXml, extractImageFromXml } from "../src/lib/ingest";
 import type { Source } from "@repo/db";
+import {
+  resolveContentPolicy,
+  isOpenContentPolicy,
+  trimAttributedExcerpt,
+} from "@repo/db";
 
 describe("Feed Ranking Algorithm & Career Resilience", () => {
   const createMockSource = (id: string, name = "Tech Blog"): Source => ({
@@ -19,6 +24,7 @@ describe("Feed Ranking Algorithm & Career Resilience", () => {
     siteUrl: `http://example.com/${id}`,
     region: "Global",
     hasFullFeed: false,
+    contentPolicy: "excerpt_only",
     syncTier: "standard",
     etag: null,
     lastModified: null,
@@ -300,5 +306,27 @@ describe("Serverless RSS/Atom Parser", () => {
   it("should ignore tracking pixel images and extract real article images", () => {
     const html = `<img src="https://tracker.example.com/pixel.gif" /><img src="https://cdn.example.com/hero.jpg" />`;
     expect(extractImageFromXml("", html)).toBe("https://cdn.example.com/hero.jpg");
+  });
+
+  it("should enforce license-aware contentPolicy (open for arXiv/bioRxiv/GH Releases/PLOS/Gov, excerpt_only for publisher blogs)", () => {
+    expect(resolveContentPolicy("https://export.arxiv.org/api/query?search_query=cat:cs.LG")).toBe("open");
+    expect(resolveContentPolicy("https://connect.biorxiv.org/biorxiv_xml.php?subject=bioengineering")).toBe("open");
+    expect(resolveContentPolicy("https://github.com/vllm-project/vllm/releases.atom")).toBe("open");
+    expect(resolveContentPolicy("https://journals.plos.org/ploscompbiol/feed/atom")).toBe("open");
+    expect(resolveContentPolicy("https://www.jpl.nasa.gov/feeds/news/")).toBe("open");
+    expect(resolveContentPolicy("https://www.nrel.gov/news/press/press.xml")).toBe("open");
+
+    // Copyrighted engineering blogs and commercial publications stay strictly excerpt_only
+    expect(resolveContentPolicy("https://netflixtechblog.com/feed")).toBe("excerpt_only");
+    expect(resolveContentPolicy("https://blog.cloudflare.com/rss/")).toBe("excerpt_only");
+    expect(resolveContentPolicy("https://newsletter.pragmaticengineer.com/feed")).toBe("excerpt_only");
+    expect(resolveContentPolicy("https://www.nature.com/nmat.rss")).toBe("excerpt_only");
+    expect(isOpenContentPolicy("open")).toBe(true);
+    expect(isOpenContentPolicy("excerpt_only")).toBe(false);
+
+    const longText = "word ".repeat(100);
+    const trimmed = trimAttributedExcerpt(longText, 120);
+    expect(trimmed.length).toBeLessThanOrEqual(123);
+    expect(trimmed.endsWith("...")).toBe(true);
   });
 });

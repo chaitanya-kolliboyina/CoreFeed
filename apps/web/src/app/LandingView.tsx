@@ -386,7 +386,7 @@ export default function LandingView({
               Work in a specialized field? Plug in your exact journals in seconds.
             </h2>
             <p className="text-sm text-stone-600 dark:text-slate-400 leading-relaxed">
-              Whether you work in petrochemical process engineering, dairy science, structural metallurgy, agronomy, or a niche lab sub-field, you can add any RSS/Atom journal or publication URL directly inside CoreFeed. Your custom channels automatically get clean in-app reading, highlight notebooks, multi-word search, and pinned sidebar feeds.
+              Whether you work in petrochemical process engineering, dairy science, structural metallurgy, agronomy, or a niche lab sub-field, you can add any RSS/Atom journal or publication URL directly inside CoreFeed. Your custom channels automatically get attributed Intelligence Briefs, Article Timelines, takeaway notebooks, multi-word search, and pinned sidebar feeds.
             </p>
             <div className="pt-2 flex flex-wrap gap-3">
               <Link
@@ -446,9 +446,12 @@ export default function LandingView({
       {/* Footer */}
       <footer className="border-t border-stone-200 dark:border-[#242B38] py-8 px-6 text-xs text-stone-500 dark:text-slate-500 mt-auto bg-white/50 dark:bg-[#0E1116]">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
             <CoreFeedWordmark size="sm" />
-            <span>· Independent technical intelligence across engineering &amp; applied science.</span>
+            <span>
+              · Independent technical intelligence across engineering &amp; applied science.
+              Publishers retain full copyright to their articles.
+            </span>
           </div>
           <div className="flex items-center gap-5">
             <Link href="/explore" className="hover:text-stone-900 dark:hover:text-slate-200">
