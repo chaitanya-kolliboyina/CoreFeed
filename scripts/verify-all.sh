@@ -11,9 +11,13 @@ echo "▶ [2/4] Running TypeScript typecheck..."
 pnpm run typecheck
 
 echo "▶ [3/4] Running IP & Service Worker hygiene checks..."
-# 3a. Ensure apps/web never imports docs/internal
+# 3a. Ensure apps/web never imports docs/internal or exposes internal HTML in public/
 if grep -rn "docs/internal" apps/web/src/ >/dev/null 2>&1; then
   echo "❌ IP VIOLATION: apps/web/src/ must never import from docs/internal/."
+  exit 1
+fi
+if find apps/web/public -iname '*system-design*' -o -iname '*algorithms*' 2>/dev/null | grep -q .; then
+  echo "❌ IP VIOLATION: Private internal design files must never be placed in apps/web/public/."
   exit 1
 fi
 

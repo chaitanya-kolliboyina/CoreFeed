@@ -11,12 +11,21 @@ DIFF_FILES="$(git diff --name-only origin/main..HEAD 2>/dev/null || git show --p
 if echo "$DIFF_FILES" | grep -qE '^(apps|packages)/'; then
   if ! echo "$DIFF_FILES" | grep -qx 'docs/internal/DEVLOG.md'; then
     echo "❌ Push blocked: code under apps/ or packages/ changed, but docs/internal/DEVLOG.md was not updated."
-    echo "   Update docs/internal/DEVLOG.md (and DECISIONS_AND_TRADEOFFS.md / ARCHITECTURE.md / ALGORITHMS_AND_IP.md / CHANGELOG.md / releases.ts if applicable) before pushing."
+    echo "   Update docs/internal/DEVLOG.md (and SYSTEM_DESIGN.md / DECISIONS_AND_TRADEOFFS.md / ARCHITECTURE.md / ALGORITHMS_AND_IP.md / CHANGELOG.md / releases.ts if applicable) before pushing."
     exit 1
   fi
 fi
 
-# 2. Run automated verification suite (unit tests + typecheck + IP & SW hygiene)
+# 2. Verify docs/internal/SYSTEM_DESIGN.md is updated whenever backend/algorithm/security/schema code changes
+if echo "$DIFF_FILES" | grep -qE '^(packages/db|packages/ingest|apps/web/src/lib|apps/web/src/app/api)/'; then
+  if ! echo "$DIFF_FILES" | grep -qx 'docs/internal/SYSTEM_DESIGN.md'; then
+    echo "❌ Push blocked: backend, schema, API, security, or algorithm code changed, but docs/internal/SYSTEM_DESIGN.md was not updated."
+    echo "   Update docs/internal/SYSTEM_DESIGN.md (and docs/internal/system-design-interactive.html if formulas/weights/diagrams changed) before pushing."
+    exit 1
+  fi
+fi
+
+# 3. Run automated verification suite (unit tests + typecheck + IP & SW hygiene)
 bash ./scripts/verify-all.sh
 
 echo "✅ Pre-push gate passed."

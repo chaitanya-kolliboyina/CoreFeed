@@ -22,7 +22,7 @@ CoreFeed/
 ├── scripts/                      # Automated verify-all.sh (tests + typecheck + IP/SW hygiene)
 ├── .agents/                      # Antigravity lifecycle hooks (pre-push & stop doc guards)
 ├── .githooks/                    # Git pre-push enforcement hook (pnpm run hooks:install)
-├── docs/internal/                # Private IP specs (ALGORITHMS_AND_IP.md, ARCHITECTURE.md, DEVLOG.md, DECISIONS_AND_TRADEOFFS.md)
+├── docs/internal/                # Private IP specs (SYSTEM_DESIGN.md, system-design-interactive.html, ALGORITHMS_AND_IP.md, ARCHITECTURE.md, DEVLOG.md, DECISIONS_AND_TRADEOFFS.md)
 ├── AGENTS.md / CLAUDE.md         # Canonical AI-agent rules & mandatory pre-push workflow
 └── CHANGELOG.md                  # Public semantic-versioned release notes
 ```

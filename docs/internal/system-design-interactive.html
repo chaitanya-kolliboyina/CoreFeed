@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoreFeed — Interactive System Design Document (Algorithms, Security &amp; Backend)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    body {
+      background: var(--background, #090c12);
+      color: var(--foreground, #f1f5f9);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .mono {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .panel {
+      background: var(--card, #111622);
+      border: 1px solid var(--border, #232c3d);
+      border-radius: 14px;
+    }
+    .subpanel {
+      background: var(--background, #0a0e16);
+      border: 1px solid var(--border, #1e2636);
+      border-radius: 10px;
+    }
+    .svg-node {
+      cursor: pointer;
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+    .svg-node:hover rect {
+      stroke-width: 2.2;
+      filter: brightness(1.12);
+    }
+    .svg-node.active rect {
+      stroke: #38bdf8 !important;
+      stroke-width: 2.5 !important;
+    }
+    input[type="range"] {
+      accent-color: #38bdf8;
+    }
+  </style>
+</head>
+<body class="antialiased min-h-screen p-3 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+    <!-- Confidential Engineering Header -->
+    <header class="panel p-4 sm:p-5 flex flex-col gap-3">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="mono text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30">
+              CONFIDENTIAL · DEVELOPER ONLY
+            </span>
+            <span class="mono text-xs px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30">
+              CF-SDD-001 · v1.5.0
+            </span>
+            <span class="mono text-xs text-[var(--muted-foreground,#94a3b8)]">
+              Verified: 2026-12-12 12:30 +0530
+            </span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-bold">
+            CoreFeed — Interactive System Design, Algorithm Lab &amp; Security Spec
+          </h1>
+          <p class="text-xs text-[var(--muted-foreground,#94a3b8)] max-w-3xl">
+            Canonical private reference paired with <code class="mono">docs/internal/SYSTEM_DESIGN.md</code>. Inspect live backend flows, simulate exact production weights &amp; nuances, audit security boundaries, and check downstream coupling before modifying any algorithm.
+          </p>
+        </div>
+      </div>
+
+      <!-- Section Tabs -->
+      <nav class="flex flex-wrap gap-2 pt-3 border-t border-[var(--border,#232c3d)]" role="tablist" aria-label="Design document sections">
+        <button data-tab="arch" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors">
+          1. Backend &amp; Ingestion Flow
+        </button>
+        <button data-tab="rank" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors">
+          2. Feed Ranking &amp; Signal Lab
+        </button>
+        <button data-tab="lineage" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors">
+          3. Temporal Lineage &amp; Classifier
+        </button>
+        <button data-tab="security" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors">
+          4. Security &amp; Threat Model
+        </button>
+        <button data-tab="modify" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors">
+          5. Modifying Algorithms Safely
+        </button>
+      </nav>
+    </header>
+
+    <!-- =======================================================================
+         TAB 1: INTERACTIVE BACKEND & INGESTION ARCHITECTURE
+         ======================================================================= -->
+    <section id="tab-arch" class="tab-pane space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 panel p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">Interactive System Topology &amp; Request Flow</h2>
+              <p class="text-xs text-[var(--muted-foreground,#94a3b8)]">Click any subsystem box to inspect its exact file path, invariants, DB indexes, and failure modes.</p>
+            </div>
+            <span class="mono text-xs text-sky-400">Click nodes →</span>
+          </div>
+
+          <div class="w-full overflow-x-auto subpanel p-3">
+            <svg viewBox="0 0 760 400" class="w-full min-w-[620px] h-auto select-none" role="img" aria-label="CoreFeed Backend Architecture Flowchart">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+                </marker>
+              </defs>
+
+              <!-- Arrows -->
+              <line x1="165" y1="68" x2="225" y2="68" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+              <line x1="385" y1="68" x2="445" y2="68" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+              <line x1="525" y1="104" x2="525" y2="152" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+              <line x1="305" y1="104" x2="305" y2="152" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+              <line x1="385" y1="190" x2="445" y2="190" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+              <line x1="165" y1="306" x2="225" y2="306" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+              <line x1="385" y1="306" x2="445" y2="306" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+              <line x1="525" y1="270" x2="525" y2="230" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+              <line x1="605" y1="190" x2="645" y2="190" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)" />
+
+              <!-- Row 1: Client -> Auth/Edge -> 3-Pool Ranker -->
+              <g class="svg-node active" data-node="clients">
+                <rect x="15" y="34" width="150" height="68" rx="10" fill="#131c2e" stroke="#38bdf8" stroke-width="1.6" />
+                <text x="90" y="61" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">Client Surfaces</text>
+                <text x="90" y="80" text-anchor="middle" fill="#94a3b8" font-size="11">Web · PWA sw.js · MV3</text>
+              </g>
+
+              <g class="svg-node" data-node="auth">
+                <rect x="225" y="34" width="160" height="68" rx="10" fill="#131c2e" stroke="#6366f1" stroke-width="1.6" />
+                <text x="305" y="61" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">Auth &amp; SSRF Gates</text>
+                <text x="305" y="80" text-anchor="middle" fill="#94a3b8" font-size="11">NextAuth JWT · scrypt</text>
+              </g>
+
+              <g class="svg-node" data-node="ranker">
+                <rect x="445" y="34" width="160" height="68" rx="10" fill="#131c2e" stroke="#10b981" stroke-width="1.6" />
+                <text x="525" y="61" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">3-Pool Feed Ranker</text>
+                <text x="525" y="80" text-anchor="middle" fill="#94a3b8" font-size="11">Core · Learn · Tech Signal</text>
+              </g>
+
+              <!-- Row 2: Lineage Engine -> Neon DB -> Detail/License Gate -->
+              <g class="svg-node" data-node="lineage">
+                <rect x="225" y="154" width="160" height="72" rx="10" fill="#131c2e" stroke="#f59e0b" stroke-width="1.6" />
+                <text x="305" y="182" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">Temporal Lineage</text>
+                <text x="305" y="201" text-anchor="middle" fill="#94a3b8" font-size="11">Updates · Predecessors</text>
+              </g>
+
+              <g class="svg-node" data-node="db">
+                <rect x="445" y="154" width="160" height="72" rx="10" fill="#0f2332" stroke="#38bdf8" stroke-width="1.8" />
+                <text x="525" y="182" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">Neon PostgreSQL</text>
+                <text x="525" y="201" text-anchor="middle" fill="#7dd3fc" font-size="11">Lazy Proxy · 18 Models</text>
+              </g>
+
+              <g class="svg-node" data-node="license">
+                <rect x="645" y="154" width="105" height="72" rx="10" fill="#131c2e" stroke="#ec4899" stroke-width="1.6" />
+                <text x="697" y="182" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">License Gate</text>
+                <text x="697" y="201" text-anchor="middle" fill="#f9a8d4" font-size="11">open | excerpt</text>
+              </g>
+
+              <!-- Row 3: Tiered Cron -> HTTP 304 + Classifier -> Writes to DB -->
+              <g class="svg-node" data-node="cron">
+                <rect x="15" y="272" width="150" height="68" rx="10" fill="#131c2e" stroke="#8b5cf6" stroke-width="1.6" />
+                <text x="90" y="299" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">Tiered Cron</text>
+                <text x="90" y="318" text-anchor="middle" fill="#94a3b8" font-size="11">fast 2h · all 3×/day</text>
+              </g>
+
+              <g class="svg-node" data-node="ingest">
+                <rect x="225" y="272" width="160" height="68" rx="10" fill="#131c2e" stroke="#14b8a6" stroke-width="1.6" />
+                <text x="305" y="299" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">HTTP 304 Fetcher</text>
+                <text x="305" y="318" text-anchor="middle" fill="#94a3b8" font-size="11">ETag · 90d · Conc 12</text>
+              </g>
+
+              <g class="svg-node" data-node="classifier">
+                <rect x="445" y="272" width="160" height="68" rx="10" fill="#131c2e" stroke="#10b981" stroke-width="1.6" />
+                <text x="525" y="299" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="700">Classifier &amp; TF-IDF</text>
+                <text x="525" y="318" text-anchor="middle" fill="#94a3b8" font-size="11">20 Domains · Top-45 L2</text>
+              </g>
+
+              <!-- Legend -->
+              <text x="16" y="384" fill="#94a3b8" font-size="11">Invariant: List queries NEVER select Post.contentHtml · All scoring runs deterministically at $0/article</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Node Inspector Panel -->
+        <div class="lg:col-span-4 panel p-4 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="mono text-xs font-bold uppercase text-sky-400">Subsystem Inspector</span>
+              <span id="nodeBadge" class="mono text-xs px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">Client Layer</span>
+            </div>
+            <h3 id="nodeTitle" class="text-base font-bold">Client Surfaces</h3>
+            <p id="nodeDesc" class="text-xs leading-relaxed text-[var(--muted-foreground,#94a3b8)]"></p>
+
+            <div class="subpanel p-3 space-y-1.5">
+              <div class="mono text-xs font-semibold text-emerald-400">Code Paths</div>
+              <div id="nodeFiles" class="mono text-xs text-slate-300 break-words"></div>
+            </div>
+
+            <div class="subpanel p-3 space-y-1.5">
+              <div class="mono text-xs font-semibold text-amber-400">Invariants &amp; Failure Modes</div>
+              <ul id="nodeInvariants" class="text-xs space-y-1 list-disc pl-4 text-[var(--muted-foreground,#94a3b8)]"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 2: LIVE FEED RANKING & CONTENT SIGNAL SANDBOX
+         ======================================================================= -->
+    <section id="tab-rank" class="tab-pane hidden space-y-4">
+      <div class="panel p-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold">Live Feed Ranking &amp; Tech-First Signal Simulator</h2>
+          <p class="text-xs text-[var(--muted-foreground,#94a3b8)]">Exact production math from <code class="mono">apps/web/src/lib/feed.ts</code> and <code class="mono">contentSignal.ts</code>. Load a preset or drag sliders to inspect nuances.</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button data-preset="cloudflare" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border,#232c3d)] hover:border-sky-400">3d Eng Deep Dive</button>
+          <button data-preset="vcblurb" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border,#232c3d)] hover:border-sky-400">1h VC Funding Blurb</button>
+          <button data-preset="dairy" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border,#232c3d)] hover:border-sky-400">Dairy Science Abstract</button>
+          <button data-preset="grant" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border,#232c3d)] hover:border-sky-400">Fusion Grant (Cushion)</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Controls -->
+        <div class="lg:col-span-6 panel p-4 space-y-3.5 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground,#94a3b8)] font-medium">Source Tier</span>
+              <select id="rTier" class="w-full subpanel px-2.5 py-1.5 text-xs">
+                <option value="engineering">engineering (+65)</option>
+                <option value="research">research (+65 parity)</option>
+                <option value="tech-trade">tech-trade (+18)</option>
+                <option value="general-news">general-news (-35)</option>
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground,#94a3b8)] font-medium">Focus Lens</span>
+              <select id="rFocus" class="w-full subpanel px-2.5 py-1.5 text-xs">
+                <option value="all">all (interleaved)</option>
+                <option value="learning">learning (+150*w / -110)</option>
+                <option value="core">core (+150*w / -110)</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="block space-y-1">
+            <div class="flex justify-between">
+              <span>Article Age (hours)</span>
+              <span id="vAge" class="mono text-sky-400">72h (3.0d)</span>
+            </div>
+            <input id="rAge" type="range" min="0" max="900" value="72" class="w-full" />
+          </label>
+
+          <label class="block space-y-1">
+            <div class="flex justify-between">
+              <span>Word Count</span>
+              <span id="vWords" class="mono text-sky-400">1400 words</span>
+            </div>
+            <input id="rWords" type="range" min="40" max="2400" step="20" value="1400" class="w-full" />
+          </label>
+
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block space-y-1">
+              <div class="flex justify-between">
+                <span>Tech Regex Hits</span>
+                <span id="vTech" class="mono text-emerald-400">4 hits</span>
+              </div>
+              <input id="rTech" type="range" min="0" max="8" value="4" class="w-full" />
+            </label>
+            <label class="block space-y-1">
+              <div class="flex justify-between">
+                <span>Raw Business/Fluff Penalty</span>
+                <span id="vBiz" class="mono text-rose-400">0</span>
+              </div>
+              <input id="rBiz" type="range" min="0" max="200" step="5" value="0" class="w-full" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block space-y-1">
+              <div class="flex justify-between">
+                <span>Tag Weight (w)</span>
+                <span id="vWeight" class="mono text-sky-400">0.85</span>
+              </div>
+              <input id="rWeight" type="range" min="0.45" max="1.0" step="0.05" value="0.85" class="w-full" />
+            </label>
+            <label class="block space-y-1">
+              <div class="flex justify-between">
+                <span>Recent Attention (maxAttn)</span>
+                <span id="vAttn" class="mono text-sky-400">0.45</span>
+              </div>
+              <input id="rAttn" type="range" min="0" max="1" step="0.05" value="0.45" class="w-full" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-[var(--border,#232c3d)]">
+            <label class="flex items-center gap-2"><input id="cLearning" type="checkbox" checked /> Learning Match</label>
+            <label class="flex items-center gap-2"><input id="cCore" type="checkbox" /> Core Match</label>
+            <label class="flex items-center gap-2"><input id="cFollowed" type="checkbox" checked /> Followed (+70)</label>
+            <label class="flex items-center gap-2"><input id="cCross" type="checkbox" checked /> ≥2 Domains (+20)</label>
+            <label class="flex items-center gap-2"><input id="cRead" type="checkbox" /> Already Read (-150)</label>
+          </div>
+        </div>
+
+        <!-- Output Breakdown & Live Decay Curve -->
+        <div class="lg:col-span-6 panel p-4 space-y-4">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border,#232c3d)]">
+            <div>
+              <div class="mono text-xs text-[var(--muted-foreground,#94a3b8)]">FINAL RANK SCORE</div>
+              <div id="rTotal" class="mono text-3xl font-bold text-sky-400">0.0</div>
+            </div>
+            <div id="rStatusPill" class="mono text-xs font-bold px-3 py-1 rounded-full"></div>
+          </div>
+
+          <div id="rNuanceBanner" class="subpanel p-3 text-xs leading-relaxed"></div>
+
+          <!-- Stacked Term Breakdown -->
+          <div id="rBreakdown" class="space-y-1.5 text-xs"></div>
+
+          <!-- Live Freshness Curve SVG -->
+          <div class="subpanel p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="mono font-semibold text-sky-400">Freshness Curve: 115·e^(-h/144) − stalePenalty(h&gt;504)</span>
+              <span id="vRecency" class="mono"></span>
+            </div>
+            <svg id="decaySvg" viewBox="0 0 460 110" class="w-full h-auto"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 3: TEMPORAL ARTICLE LINEAGE & CLASSIFIER SIMULATOR
+         ======================================================================= -->
+    <section id="tab-lineage" class="tab-pane hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 panel p-4 space-y-3.5 text-xs">
+          <div>
+            <h2 class="text-sm font-bold">Temporal Lineage Router (<code class="mono">attention.ts</code>)</h2>
+            <p class="text-xs text-[var(--muted-foreground,#94a3b8)] mt-0.5">
+              Time-invariant <code class="mono">0.55·cos + 0.25·tag + 0.18·entity + 0.08·sameSource</code> decides track placement without burying older predecessors.
+            </p>
+          </div>
+
+          <label class="block space-y-1">
+            <div class="flex justify-between"><span>TF-IDF Cosine Similarity (0.55×)</span><span id="lvCos" class="mono text-sky-400">0.32</span></div>
+            <input id="lCos" type="range" min="0" max="1" step="0.02" value="0.32" class="w-full" />
+          </label>
+          <label class="block space-y-1">
+            <div class="flex justify-between"><span>Weighted Tag Overlap (0.25×)</span><span id="lvTag" class="mono text-sky-400">0.40</span></div>
+            <input id="lTag" type="range" min="0" max="1" step="0.02" value="0.40" class="w-full" />
+          </label>
+          <label class="block space-y-1">
+            <div class="flex justify-between"><span>Title Entity Overlap (0.18×)</span><span id="lvEnt" class="mono text-sky-400">0.25</span></div>
+            <input id="lEnt" type="range" min="0" max="1" step="0.05" value="0.25" class="w-full" />
+          </label>
+          <label class="block space-y-1">
+            <div class="flex justify-between"><span>Delta Days (Candidate − Anchor)</span><span id="lvDelta" class="mono text-amber-400">+12d (Newer)</span></div>
+            <input id="lDelta" type="range" min="-60" max="60" step="1" value="12" class="w-full" />
+          </label>
+          <label class="block space-y-1">
+            <div class="flex justify-between"><span>Candidate Word Count (Predecessor depth boost ≥600w)</span><span id="lvWc" class="mono text-sky-400">1100w</span></div>
+            <input id="lWc" type="range" min="100" max="2000" step="50" value="1100" class="w-full" />
+          </label>
+
+          <div class="flex flex-wrap gap-4 pt-2 border-t border-[var(--border,#232c3d)]">
+            <label class="flex items-center gap-2"><input id="lSameDomain" type="checkbox" checked /> Same Primary Domain</label>
+            <label class="flex items-center gap-2"><input id="lSameSource" type="checkbox" /> Same Source (+0.08)</label>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 panel p-4 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-[var(--border,#232c3d)]">
+            <div>
+              <div class="mono text-xs text-[var(--muted-foreground,#94a3b8)]">LINEAGE SIMILARITY SCORE</div>
+              <div id="lScore" class="mono text-3xl font-bold text-sky-400">0.000</div>
+            </div>
+            <div id="lTrackBadge" class="mono text-xs font-bold px-3 py-1.5 rounded-full"></div>
+          </div>
+
+          <div id="lExplanation" class="subpanel p-3.5 text-xs space-y-2 leading-relaxed"></div>
+
+          <div class="subpanel p-3.5 space-y-2 text-xs">
+            <div class="mono font-semibold text-emerald-400">Classifier Nuances (<code class="mono">packages/db/classifier.ts</code>)</div>
+            <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground,#94a3b8)]">
+              <li><strong>Field weights:</strong> title <code class="mono">3.0×</code> · excerpt <code class="mono">1.5×</code> · body(4k chars) <code class="mono">0.6×</code> · multi-word phrase <code class="mono">1.8×</code> · hit cap <code class="mono">4</code>.</li>
+              <li><strong>Inclusion gate:</strong> <code class="mono">score ≥ 2.2</code> OR (<code class="mono">distinctMatched ≥ 2 && score ≥ 1.8</code>).</li>
+              <li><strong>Top-7 Normalization:</strong> clamped to <code class="mono">[0.45, 1.0]</code>; merged over baseline <code class="mono">SourceTag(0.65)</code>.</li>
+              <li><strong>TF-IDF Vector:</strong> domain vocab <code class="mono">2.4×</code>, title/excerpt bigrams <code class="mono">1.4×</code>, log-TF <code class="mono">1+ln(raw)</code>, top 45 L2-normalized.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 4: SECURITY ARCHITECTURE & THREAT MODEL
+         ======================================================================= -->
+    <section id="tab-security" class="tab-pane hidden space-y-4">
+      <div class="panel p-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold">Security Boundaries &amp; Verified Threat Matrix</h2>
+          <p class="text-xs text-[var(--muted-foreground,#94a3b8)]">Filter by trust surface to inspect live controls, exact files, and residual hardening TODOs.</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button data-sec="all" class="sec-filter px-2.5 py-1 rounded-lg text-xs font-semibold border">All</button>
+          <button data-sec="auth" class="sec-filter px-2.5 py-1 rounded-lg text-xs font-semibold border">Auth &amp; Session</button>
+          <button data-sec="ssrf" class="sec-filter px-2.5 py-1 rounded-lg text-xs font-semibold border">SSRF &amp; Ingestion</button>
+          <button data-sec="ip" class="sec-filter px-2.5 py-1 rounded-lg text-xs font-semibold border">IP &amp; License</button>
+          <button data-sec="client" class="sec-filter px-2.5 py-1 rounded-lg text-xs font-semibold border">PWA / XSS / MV3</button>
+        </div>
+      </div>
+
+      <div id="secGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 5: SAFE ALGORITHM MODIFICATION PLAYBOOK
+         ======================================================================= -->
+    <section id="tab-modify" class="tab-pane hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 panel p-4 space-y-3">
+          <h2 class="text-sm font-bold">What-If Weight Modification Impact Checker</h2>
+          <p class="text-xs text-[var(--muted-foreground,#94a3b8)]">Select the constant or subsystem you intend to change to inspect coupled failure modes and mandatory regression tests.</p>
+
+          <select id="modSelect" class="w-full subpanel px-3 py-2 text-xs font-semibold"></select>
+          <div id="modDetail" class="subpanel p-4 space-y-3 text-xs"></div>
+        </div>
+
+        <div class="lg:col-span-5 panel p-4 space-y-3">
+          <h2 class="text-sm font-bold">Mandatory Pre-Push Algorithm Checklist</h2>
+          <p class="text-xs text-[var(--muted-foreground,#94a3b8)]">Enforced by <code class="mono">.agents/hooks/pre-push-guard.mjs</code> and <code class="mono">.githooks/pre-push</code>.</p>
+          <div id="modChecklist" class="space-y-2 text-xs"></div>
+          <div id="modProgress" class="mono text-xs text-sky-400 pt-2 border-t border-[var(--border,#232c3d)]"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // TAB NAVIGATION
+    // =========================================================================
+    const tabBtns = document.querySelectorAll(".tab-btn");
+    const tabPanes = document.querySelectorAll(".tab-pane");
+    function setTab(id) {
+      tabPanes.forEach((p) => p.classList.toggle("hidden", p.id !== `tab-${id}`));
+      tabBtns.forEach((b) => {
+        const on = b.dataset.tab === id;
+        b.style.background = on ? "var(--primary, #38bdf8)" : "transparent";
+        b.style.color = on ? "var(--primary-foreground, #05070b)" : "var(--foreground, #f1f5f9)";
+        b.style.borderColor = on ? "var(--primary, #38bdf8)" : "var(--border, #232c3d)";
+      });
+    }
+    tabBtns.forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+    setTab("arch");
+
+    // =========================================================================
+    // TAB 1: INTERACTIVE ARCHITECTURE NODE INSPECTOR
+    // =========================================================================
+    const NODES = {
+      clients: {
+        badge: "Client Layer",
+        title: "Next.js 14 App Router · Mobile PWA · MV3 Extension",
+        desc: "SSR-hydrated landing (/), zero-login Reading Room (/explore), authenticated workspace (/feed) with SWR tab cache + AbortController cancellation, installable PWA, and Chrome New-Tab launcher.",
+        files: "apps/web/src/app/* · apps/web/public/sw.js · apps/extension/*",
+        invariants: [
+          "sw.js v2 NEVER caches /_next/ chunks or /api/ responses (prevents React hydration mismatch).",
+          "PwaRegistrar.tsx auto-unregisters Service Workers on localhost / 127.0.0.1.",
+          "Hover-prefetch runs ONLY for contentPolicy === 'open' cards."
+        ]
+      },
+      auth: {
+        badge: "Security Gate",
+        title: "NextAuth v4 JWT + scrypt + SSRF Guard",
+        desc: "Handles salted scrypt email/password auth, GitHub/Google OAuth with verified email linking, and strict production gating of Dev Sandbox. Custom RSS submission validates public HTTP(S) URLs.",
+        files: "apps/web/src/lib/auth.ts · password.ts · api/auth/register · api/sources/submit",
+        invariants: [
+          "Dev Sandbox disabled when NODE_ENV === 'production' unless ENABLE_DEV_SANDBOX='true'.",
+          "scryptSync(16B random salt, 64B key) + crypto.timingSafeEqual.",
+          "SSRF blocks localhost, 127.0.0.1, ::1, RFC1918, 169.254.*, .local, .internal."
+        ]
+      },
+      ranker: {
+        badge: "Core Ranking Engine",
+        title: "Balanced 3-Pool Retrieval & Tech-First Feed Ranker",
+        desc: "Fetches Core (110) + Learning (130) + Global (100) pools in parallel so high-frequency news wires never starve weekly engineering blogs, then applies 9-factor scoring, interleaving, and diversity caps.",
+        files: "apps/web/src/app/api/feed/route.ts · src/lib/feed.ts · src/lib/contentSignal.ts",
+        invariants: [
+          "List queries strictly omit Post.contentHtml (~85% wire payload reduction).",
+          "engineering (+65) === research (+65) for strict cross-disciplinary parity.",
+          "Max 1 article per sourceId in top 10 slots; max 2 in top 24."
+        ]
+      },
+      lineage: {
+        badge: "Attention & Lineage",
+        title: "Temporal Article Lineage (Updates · Predecessors · Bridges)",
+        desc: "Dual-pool DB lookup (180 same-tag/source across full archive + 100 recent global) scored with time-invariant computeLineageSimilarity so older foundational papers aren't buried by recency.",
+        files: "apps/web/src/lib/attention.ts · api/posts/[id]/related · api/explore/[id]/related",
+        invariants: [
+          "Fluff filtered out before lineage scoring (!isBusinessOrFluff).",
+          "Strict partition: deltaMs >= 0 -> Newer Updates; deltaMs < 0 -> Predecessors.",
+          "Bridges require primaryDomain !== anchorDomain AND (cos >= 0.06 || entity >= 0.20)."
+        ]
+      },
+      db: {
+        badge: "Data Tier",
+        title: "Neon Serverless PostgreSQL & Lazy Prisma Proxy",
+        desc: "18 relational models with composite indexes and JSONB Post.termVector. Wrapped in an ES Proxy so Next.js build-time evaluation never crashes without DATABASE_URL.",
+        files: "packages/db/prisma/schema.prisma · packages/db/index.ts · seed.ts",
+        invariants: [
+          "Keep binaryTargets = ['native', 'rhel-openssl-3.0.x'] for Vercel Lambda.",
+          "Run pnpm --filter @repo/db run db:push after every schema.prisma edit.",
+          "XP + ReadEvent updates execute inside atomic prisma.$transaction."
+        ]
+      },
+      license: {
+        badge: "Compliance Gate",
+        title: "License-Aware Hybrid Content Policy",
+        desc: "Defense-in-depth enforcement classifying 20 open sources (arXiv, bioRxiv, GH Releases, PLOS CC-BY, NASA/NREL) vs. 96 excerpt_only publisher blogs.",
+        files: "packages/db/contentPolicy.ts · api/posts/[id]/route.ts · api/explore/[id]/route.ts",
+        invariants: [
+          "excerpt_only sources persist contentHtml = NULL and excerpt <= 260 chars.",
+          "API detail routes gate contentHtml strictly on source.contentPolicy === 'open'.",
+          "Saves ~80% of Neon DB storage while routing full traffic to publishers."
+        ]
+      },
+      cron: {
+        badge: "Scheduler",
+        title: "Tiered GitHub Actions + Vercel Cron Schedule",
+        desc: "Runs --tier=fast (~16 high-velocity feeds) every 2h and --tier=all (116 feeds) 3x/day, keeping private-repo GitHub Actions usage around ~285/2,000 free mins/month (~80% savings).",
+        files: ".github/workflows/ingest.yml · apps/web/src/app/api/ingest/route.ts",
+        invariants: [
+          "GET /api/ingest checks Bearer CRON_SECRET (or session / x-vercel-cron).",
+          "POST /api/ingest requires authenticated session + 25s manual cooldown."
+        ]
+      },
+      ingest: {
+        badge: "Ingestion Worker",
+        title: "HTTP 304 Conditional Caching Fetcher",
+        desc: "Sends If-None-Match (ETag) and If-Modified-Since headers at concurrency 12. HTTP 304 responses skip XML parsing, classification, and DB writes completely.",
+        files: "packages/ingest/index.ts · apps/web/src/lib/ingest.ts",
+        invariants: [
+          "90-day freshness window; rejects items > 48h in the future.",
+          "Gracefully skips Prisma P2002 duplicate-URL race conditions.",
+          "CLI worker explicitly calls process.exit(0) after prisma.$disconnect()."
+        ]
+      },
+      classifier: {
+        badge: "Deterministic NLP",
+        title: "Multi-Domain Classifier & Sparse TF-IDF Builder",
+        desc: "Deterministic zero-LLM weighted keyword/phrase tagger across 20 domains (51 sub-topics) + top-45 L2-normalized sparse TF-IDF vector with domain boosts and technical bigrams.",
+        files: "packages/db/classifier.ts · packages/db/taxonomy.ts",
+        invariants: [
+          "Title 3.0x · Excerpt 1.5x · Body 0.6x · Phrase 1.8x · Cap 4 hits/field.",
+          "L2-normalized JSONB vector makes runtime cosine similarity O(min(|A|,|B|))."
+        ]
+      }
+    };
+
+    function selectNode(key) {
+      const n = NODES[key];
+      if (!n) return;
+      document.querySelectorAll(".svg-node").forEach((el) => {
+        el.classList.toggle("active", el.dataset.node === key);
+      });
+      document.getElementById("nodeBadge").textContent = n.badge;
+      document.getElementById("nodeTitle").textContent = n.title;
+      document.getElementById("nodeDesc").textContent = n.desc;
+      document.getElementById("nodeFiles").textContent = n.files;
+      document.getElementById("nodeInvariants").innerHTML = n.invariants.map((i) => `<li>${i}</li>`).join("");
+    }
+    document.querySelectorAll(".svg-node").forEach((el) => {
+      el.addEventListener("click", () => selectNode(el.dataset.node));
+    });
+    selectNode("clients");
+
+    // =========================================================================
+    // TAB 2: LIVE FEED RANKING & SIGNAL SIMULATOR
+    // =========================================================================
+    const PRESETS = {
+      cloudflare: { tier: "engineering", focus: "all", age: 72, words: 1600, tech: 5, biz: 0, w: 0.9, attn: 0.55, learn: true, core: false, fol: true, cross: true, read: false },
+      vcblurb: { tier: "general-news", focus: "all", age: 1, words: 90, tech: 1, biz: 120, w: 0.7, attn: 0.2, learn: true, core: false, fol: false, cross: false, read: false },
+      dairy: { tier: "research", focus: "all", age: 48, words: 160, tech: 4, biz: 0, w: 0.95, attn: 0.35, learn: true, core: false, fol: false, cross: true, read: false },
+      grant: { tier: "research", focus: "all", age: 24, words: 900, tech: 4, biz: 115, w: 0.85, attn: 0.4, learn: false, core: true, fol: false, cross: true, read: false }
+    };
+
+    function computeRankSim() {
+      const tier = document.getElementById("rTier").value;
+      const focus = document.getElementById("rFocus").value;
+      const age = Number(document.getElementById("rAge").value);
+      const words = Number(document.getElementById("rWords").value);
+      const techHits = Number(document.getElementById("rTech").value);
+      const rawBiz = Number(document.getElementById("rBiz").value);
+      const w = Number(document.getElementById("rWeight").value);
+      const attn = Number(document.getElementById("rAttn").value);
+      const mLearn = document.getElementById("cLearning").checked;
+      const mCore = document.getElementById("cCore").checked;
+      const followed = document.getElementById("cFollowed").checked;
+      const cross = document.getElementById("cCross").checked;
+      const isRead = document.getElementById("cRead").checked;
+
+      document.getElementById("vAge").textContent = `${age}h (${(age / 24).toFixed(1)}d)`;
+      document.getElementById("vWords").textContent = `${words} words`;
+      document.getElementById("vTech").textContent = `${techHits} hits`;
+      document.getElementById("vBiz").textContent = `${rawBiz}`;
+      document.getElementById("vWeight").textContent = w.toFixed(2);
+      document.getElementById("vAttn").textContent = attn.toFixed(2);
+
+      // 1. Freshness
+      const freshBoost = 115 * Math.exp(-age / 144);
+      const stalePen = age > 504 ? Math.min(180, (age - 504) * 0.2) : 0;
+      const recency = freshBoost - stalePen;
+
+      // 2. Content Signal
+      const tierBonus = tier === "engineering" || tier === "research" ? 65 : tier === "tech-trade" ? 18 : -35;
+      const techScore = Math.min(50, techHits * 9);
+      let bizPen = Math.min(200, rawBiz);
+      let cushioned = false;
+      if (techHits >= 3 && bizPen > 0 && bizPen < 130) {
+        bizPen = Math.round(bizPen * 0.5);
+        cushioned = true;
+      }
+      const isFluff = bizPen >= 75;
+      let depthBonus = 0;
+      if (!isFluff) {
+        if (words >= 1000) depthBonus = 28;
+        else if (words >= 400) depthBonus = 16;
+        else if (words > 0 && words < 110 && tier !== "research") depthBonus = -24;
+      }
+
+      // 3. Two-Intent Personalization
+      let intentScore = 0;
+      if (focus === "core") {
+        intentScore = (mCore ? Math.min(240, 150 * w) + 40 : -110);
+      } else if (focus === "learning") {
+        intentScore = (mLearn ? Math.min(240, 150 * w) + 40 : -110);
+      } else {
+        intentScore = (mLearn ? Math.min(210, 115 * w) : 0) + (mCore ? Math.min(185, 95 * w) : 0);
+        if (!mLearn && !mCore && !followed) intentScore -= 55;
+      }
+
+      const crossScore = cross && !isFluff ? 20 : 0;
+      const attnScore = !isFluff ? attn * 55 : 0;
+      const followScore = followed ? 70 : 0;
+      const readScore = isRead ? -150 : 0;
+
+      const total = recency + tierBonus + techScore + depthBonus - bizPen + intentScore + crossScore + attnScore + followScore + readScore;
+
+      document.getElementById("rTotal").textContent = total.toFixed(1);
+      const pill = document.getElementById("rStatusPill");
+      if (isFluff) {
+        pill.textContent = "isBusinessOrFluff = TRUE (Hidden from Briefing/Lineage)";
+        pill.className = "mono text-xs font-bold px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30";
+      } else {
+        pill.textContent = "QUALIFIED TECHNICAL SIGNAL";
+        pill.className = "mono text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+      }
+
+      const nuances = [];
+      if (cushioned) nuances.push(`<strong>Technical Cushion triggered:</strong> techHits (${techHits} ≥ 3) halved raw penalty ${rawBiz} → ${bizPen}, protecting deep technical work mentioning a grant/contract.`);
+      if (tier === "research" && words < 110) nuances.push(`<strong>Research Abstract Exemption:</strong> concise ${words}-word abstract from a research journal skipped the -24 short-blurb penalty.`);
+      if (isFluff) nuances.push(`<strong>Fluff Gate Active:</strong> businessPenalty (${bizPen} ≥ 75) zeroed depthBonus, crossDomainBonus, and attentionBoost so fluff cannot hijack technical feeds.`);
+      if (age > 504) nuances.push(`<strong>Stale Cliff Active:</strong> age > 504h (21 days) applies -${stalePen.toFixed(1)} stale penalty in For You while preserving the article for Predecessor Lineage.`);
+      if (nuances.length === 0) nuances.push(`Clean technical scoring path: 6-day half-life + equalized <strong>${tier} (+${tierBonus})</strong> baseline keeps substantive work ahead of hourly wire noise.`);
+      document.getElementById("rNuanceBanner").innerHTML = nuances.join("<br/>");
+
+      const rows = [
+        ["1. Freshness (exp -h/144 - stale)", recency],
+        ["2a. Source Tier Baseline", tierBonus],
+        ["2b. Cross-Disciplinary Tech Density", techScore],
+        ["2c. Substantive Depth Bonus", depthBonus],
+        ["2d. Business / PR / Fluff Penalty", -bizPen],
+        ["3. Two-Intent Personalization", intentScore],
+        ["4. Cross-Domain Richness", crossScore],
+        ["5. Contextual Attention Continuity", attnScore],
+        ["6. Followed Source Boost", followScore],
+        ["9. Already Read Demotion", readScore],
+      ];
+      document.getElementById("rBreakdown").innerHTML = rows
+        .map(([label, val]) => {
+          const color = val > 0 ? "text-emerald-400" : val < 0 ? "text-rose-400" : "text-slate-500";
+          const pct = Math.min(100, Math.abs(val) / 2.2);
+          const barBg = val >= 0 ? "#10b981" : "#f43f5e";
+          return `
+            <div class="grid grid-cols-12 items-center gap-2">
+              <span class="col-span-6 truncate text-[var(--muted-foreground,#94a3b8)]">${label}</span>
+              <div class="col-span-4 h-1.5 rounded-full bg-slate-800/80 overflow-hidden">
+                <div style="width:${pct.toFixed(1)}%;background:${barBg};height:100%"></div>
+              </div>
+              <span class="col-span-2 text-right mono font-semibold ${color}">${val >= 0 ? "+" : ""}${val.toFixed(1)}</span>
+            </div>`;
+        })
+        .join("");
+
+      document.getElementById("vRecency").textContent = `${recency >= 0 ? "+" : ""}${recency.toFixed(1)} pts`;
+      drawDecayCurve(age, recency);
+    }
+
+    function drawDecayCurve(curAge, curVal) {
+      const svg = document.getElementById("decaySvg");
+      const maxH = 900;
+      const toX = (h) => 30 + (h / maxH) * 415;
+      const toY = (v) => 55 - (v / 140) * 46;
+      let pts = [];
+      for (let h = 0; h <= maxH; h += 18) {
+        const v = 115 * Math.exp(-h / 144) - (h > 504 ? Math.min(180, (h - 504) * 0.2) : 0);
+        pts.push(`${toX(h).toFixed(1)},${toY(v).toFixed(1)}`);
+      }
+      const zeroY = toY(0).toFixed(1);
+      const cliffX = toX(504).toFixed(1);
+      svg.innerHTML = `
+        <line x1="30" y1="${zeroY}" x2="445" y2="${zeroY}" stroke="#334155" stroke-dasharray="3 3" />
+        <line x1="${cliffX}" y1="8" x2="${cliffX}" y2="96" stroke="#f59e0b" stroke-opacity="0.45" stroke-dasharray="3 3" />
+        <text x="${Number(cliffX) + 4}" y="18" fill="#f59e0b" font-size="10">21d stale cliff (504h)</text>
+        <polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="${pts.join(" ")}" />
+        <circle cx="${toX(curAge).toFixed(1)}" cy="${toY(curVal).toFixed(1)}" r="5" fill="#10b981" stroke="#fff" stroke-width="1.5" />
+        <text x="30" y="104" fill="#64748b" font-size="10">0h</text>
+        <text x="220" y="104" fill="#64748b" font-size="10">18d</text>
+        <text x="418" y="104" fill="#64748b" font-size="10">37d</text>
+      `;
+    }
+
+    ["rTier","rFocus","rAge","rWords","rTech","rBiz","rWeight","rAttn","cLearning","cCore","cFollowed","cCross","cRead"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", computeRankSim);
+      document.getElementById(id).addEventListener("change", computeRankSim);
+    });
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = PRESETS[btn.dataset.preset];
+        document.getElementById("rTier").value = p.tier;
+        document.getElementById("rFocus").value = p.focus;
+        document.getElementById("rAge").value = p.age;
+        document.getElementById("rWords").value = p.words;
+        document.getElementById("rTech").value = p.tech;
+        document.getElementById("rBiz").value = p.biz;
+        document.getElementById("rWeight").value = p.w;
+        document.getElementById("rAttn").value = p.attn;
+        document.getElementById("cLearning").checked = p.learn;
+        document.getElementById("cCore").checked = p.core;
+        document.getElementById("cFollowed").checked = p.fol;
+        document.getElementById("cCross").checked = p.cross;
+        document.getElementById("cRead").checked = p.read;
+        computeRankSim();
+      });
+    });
+    computeRankSim();
+
+    // =========================================================================
+    // TAB 3: TEMPORAL LINEAGE ROUTER
+    // =========================================================================
+    function computeLineageSim() {
+      const cos = Number(document.getElementById("lCos").value);
+      const tag = Number(document.getElementById("lTag").value);
+      const ent = Number(document.getElementById("lEnt").value);
+      const delta = Number(document.getElementById("lDelta").value);
+      const wc = Number(document.getElementById("lWc").value);
+      const sameDom = document.getElementById("lSameDomain").checked;
+      const sameSrc = document.getElementById("lSameSource").checked;
+
+      document.getElementById("lvCos").textContent = cos.toFixed(2);
+      document.getElementById("lvTag").textContent = tag.toFixed(2);
+      document.getElementById("lvEnt").textContent = ent.toFixed(2);
+      document.getElementById("lvDelta").textContent = delta >= 0 ? `+${delta}d (Newer)` : `${Math.abs(delta)}d earlier`;
+      document.getElementById("lvWc").textContent = `${wc}w`;
+
+      const lineageScore = Math.min(1, 0.55 * cos + 0.25 * tag + 0.18 * ent + (sameSrc ? 0.08 : 0));
+      const attnScore = 0.6 * cos + 0.25 * tag + 0.15 * Math.exp(-Math.max(0, 10 - delta) * 24 / 336);
+      const passesGate = lineageScore >= 0.14 || attnScore >= 0.18;
+      const isSameTrack = sameDom || lineageScore >= 0.24 || ent >= 0.25;
+      const depthBoost = wc >= 600 ? 0.05 : 0;
+
+      document.getElementById("lScore").textContent = lineageScore.toFixed(3);
+      const badge = document.getElementById("lTrackBadge");
+      let exp = "";
+
+      if (!passesGate) {
+        badge.textContent = "FILTERED OUT (< 0.14 floor)";
+        badge.className = "mono text-xs font-bold px-3 py-1.5 rounded-full bg-slate-500/20 text-slate-300";
+        exp = `Rejected by relevance floor (<code class="mono">lineageScore ${lineageScore.toFixed(3)} &lt; 0.14</code> and <code class="mono">attentionScore ${attnScore.toFixed(3)} &lt; 0.18</code>). Prevents noisy filler links.`;
+      } else if (isSameTrack && delta >= 0) {
+        badge.textContent = `↑ NEWER UPDATES (+${delta}d newer)`;
+        badge.className = "mono text-xs font-bold px-3 py-1.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30";
+        exp = `Routed to <strong>Newer Updates &amp; Follow-Ups</strong> because <code class="mono">isSameTrack = true</code> and <code class="mono">deltaMs ≥ 0</code>. Sort key = <code class="mono">lineageScore + 0.10·attn = ${(lineageScore + 0.1 * attnScore).toFixed(3)}</code>.`;
+      } else if (isSameTrack && delta < 0) {
+        badge.textContent = `↓ PREDECESSORS (${Math.abs(delta)}d earlier)`;
+        badge.className = "mono text-xs font-bold px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+        exp = `Routed to <strong>Foundational Predecessors</strong> because <code class="mono">isSameTrack = true</code> and <code class="mono">deltaMs &lt; 0</code>. Depth boost = <code class="mono">+${depthBoost.toFixed(2)}</code> (${wc}w) → sort score <code class="mono">${(lineageScore + depthBoost).toFixed(3)}</code> (zero recency penalty!).`;
+      } else if (!sameDom && (cos >= 0.06 || ent >= 0.2)) {
+        badge.textContent = "⇄ CROSS-DOMAIN BRIDGES";
+        badge.className = "mono text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+        exp = `Routed to <strong>Cross-Domain Bridges</strong> because primary domains differ AND real conceptual overlap holds (<code class="mono">cos=${cos.toFixed(2)} ≥ 0.06</code> or <code class="mono">entity=${ent.toFixed(2)} ≥ 0.20</code>). Bridge sort = <code class="mono">cos + 0.40·entity = ${(cos + 0.4 * ent).toFixed(3)}</code>.`;
+      } else {
+        badge.textContent = "EXCLUDED (Weak Bridge)";
+        badge.className = "mono text-xs font-bold px-3 py-1.5 rounded-full bg-rose-500/15 text-rose-400";
+        exp = `Different primary domains without sufficient semantic/entity overlap (<code class="mono">cos &lt; 0.06</code> and <code class="mono">entity &lt; 0.20</code>). Blocked from Cross-Domain Bridges.`;
+      }
+      document.getElementById("lExplanation").innerHTML = exp;
+    }
+
+    ["lCos","lTag","lEnt","lDelta","lWc","lSameDomain","lSameSource"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", computeLineageSim);
+      document.getElementById(id).addEventListener("change", computeLineageSim);
+    });
+    computeLineageSim();
+
+    // =========================================================================
+    // TAB 4: SECURITY THREAT MODEL MATRIX
+    // =========================================================================
+    const SEC_ITEMS = [
+      { cat: "auth", sev: "CRITICAL", title: "Salted scrypt Password Storage", file: "apps/web/src/lib/password.ts", control: "16-byte random CSPRNG salt + 64-byte scryptSync key verified via crypto.timingSafeEqual (immune to timing attacks).", todo: "Add per-IP/email rate limiting (Upstash/WAF) before public launch." },
+      { cat: "auth", sev: "CRITICAL", title: "Production Dev Sandbox Gate", file: "apps/web/src/lib/auth.ts · login/page.tsx", control: "dev-sandbox provider registered ONLY when NODE_ENV !== 'production' || ENABLE_DEV_SANDBOX === 'true'. /login renders dynamically on server.", todo: "Verify ENABLE_DEV_SANDBOX stays unset in Vercel Production." },
+      { cat: "auth", sev: "MEDIUM", title: "OAuth Account Linking Safety", file: "apps/web/src/lib/auth.ts", control: "allowDangerousEmailAccountLinking enabled strictly on GitHub & Google (verified emails); placeholder secrets rejected by isRealSecret().", todo: "Never enable auto-linking for unverified OAuth providers." },
+      { cat: "ssrf", sev: "HIGH", title: "Custom RSS Submission SSRF Guard", file: "apps/web/src/app/api/sources/submit/route.ts", control: "Auth required; isSafePublicUrl() blocks non-HTTP(S), localhost, 127.0.0.1, ::1, RFC1918 (10/172.16-31/192.168), 169.254.* cloud metadata, .local/.internal; 8s AbortController timeout.", todo: "Hardening TODO: validate resolved DNS IPv4/IPv6 post-lookup + block redirects to private IPs." },
+      { cat: "ssrf", sev: "MEDIUM", title: "Cron & Sync DoS Protection", file: "apps/web/src/app/api/ingest/route.ts", control: "GET checks Bearer CRON_SECRET (or session / x-vercel-cron: 1); POST requires session + 25s manual cooldown; maxDuration=60.", todo: "Move cooldown timestamp from Lambda memory to DB/Redis at scale." },
+      { cat: "ip", sev: "HIGH", title: "License-Aware Copyright Boundary", file: "packages/db/contentPolicy.ts · api/posts/[id]", control: "Only 20 verified open sources persist/return contentHtml; 96 publisher blogs store NULL HTML + ≤260-char attributed excerpts enforced at both ingest AND API read.", todo: "Add optional publisher DMCA/opt-out contact email on footer." },
+      { cat: "ip", sev: "HIGH", title: "Proprietary Algorithm IP Protection", file: "scripts/verify-all.sh · .agents/hooks/pre-push-guard.mjs", control: "Blocks any docs/internal import in apps/web/src/, scans public files for formula terms, blocks internal design HTML in apps/web/public/.", todo: "Keep GitHub repo Private." },
+      { cat: "client", sev: "HIGH", title: "Service Worker Hydration & XSS Safety", file: "apps/web/public/sw.js · packages/ingest/index.ts", control: "sw.js v2 never caches /_next/ or /api/ (unregisters on localhost); MV3 extension forbids inline scripts; CLI runs Mozilla Readability.", todo: "Hardening TODO: add sanitize-html allowlist to serverless apps/web/src/lib/ingest.ts for open feeds." }
+    ];
+
+    function renderSec(filter) {
+      document.querySelectorAll(".sec-filter").forEach((b) => {
+        const on = b.dataset.sec === filter;
+        b.style.background = on ? "var(--primary, #38bdf8)" : "transparent";
+        b.style.color = on ? "var(--primary-foreground, #05070b)" : "var(--foreground, #f1f5f9)";
+        b.style.borderColor = on ? "var(--primary, #38bdf8)" : "var(--border, #232c3d)";
+      });
+      const list = filter === "all" ? SEC_ITEMS : SEC_ITEMS.filter((x) => x.cat === filter);
+      document.getElementById("secGrid").innerHTML = list
+        .map((s) => {
+          const badgeCls = s.sev === "CRITICAL" ? "bg-rose-500/15 text-rose-400" : s.sev === "HIGH" ? "bg-amber-500/15 text-amber-400" : "bg-sky-500/15 text-sky-400";
+          return `
+            <div class="panel p-4 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-sm">${s.title}</h3>
+                <span class="mono text-[11px] font-bold px-2 py-0.5 rounded ${badgeCls}">${s.sev}</span>
+              </div>
+              <div class="mono text-[11px] text-sky-400">${s.file}</div>
+              <p class="text-[var(--muted-foreground,#94a3b8)] leading-relaxed"><strong class="text-[var(--foreground,#f1f5f9)]">Control:</strong> ${s.control}</p>
+              <p class="subpanel p-2.5 text-[11px] text-amber-300"><strong>Next Hardening:</strong> ${s.todo}</p>
+            </div>`;
+        })
+        .join("");
+    }
+    document.querySelectorAll(".sec-filter").forEach((b) => b.addEventListener("click", () => renderSec(b.dataset.sec)));
+    renderSec("all");
+
+    // =========================================================================
+    // TAB 5: SAFE ALGORITHM MODIFICATION PLAYBOOK
+    // =========================================================================
+    const MODS = [
+      {
+        id: "freshness",
+        name: "Freshness Amplitude (115) or Half-Life (144h)",
+        file: "apps/web/src/lib/feed.ts (computeRecencyScore)",
+        risk: "Raising amplitude >140 or halving decay below 72h causes daily news wires to outrank weekly engineering blogs (Cloudflare, Netflix, ClickHouse).",
+        tests: "apps/web/__tests__/feed.test.ts → 'prioritize technical engineering over funding/fluff' & 'favor fresh over stale 45d'",
+        safeRange: "Amplitude: 95–130 · Half-life: 120h–192h · Stale cliff: ≥336h (14d)"
+      },
+      {
+        id: "tier",
+        name: "Source Tier Bonuses (engineering +65, research +65)",
+        file: "apps/web/src/lib/contentSignal.ts (evaluateContentSignal)",
+        risk: "Breaking engineering === research parity biases CoreFeed back toward software-only feeds, harming chemical, dairy, materials, energy, and biotech journals.",
+        tests: "apps/web/__tests__/feed.test.ts → 'treat technical articles across non-software domains as first-class equals'",
+        safeRange: "Keep engineering === research (60–75); keep general-news negative (-25 to -45)"
+      },
+      {
+        id: "fluff",
+        name: "Business/Fluff Patterns or Cutoff (penalty >= 75)",
+        file: "apps/web/src/lib/contentSignal.ts (BUSINESS_OR_FLUFF_PATTERNS)",
+        risk: "Lowering cutoff below 65 or adding overly generic words ('market', 'grant') causes false-positive filtering of legitimate technical papers in Briefing & Lineage.",
+        tests: "apps/web/__tests__/feed.test.ts + test 5 borderline engineering/research titles",
+        safeRange: "Cutoff: 70–85 · Always preserve techHits >= 3 half-cushion rule"
+      },
+      {
+        id: "lineage",
+        name: "Temporal Lineage Thresholds (floor 0.14 / bridges cos 0.06)",
+        file: "apps/web/src/lib/attention.ts (computeLineageSimilarity, getRelatedArticles)",
+        risk: "Re-introducing freshness decay buries older Foundational Predecessors; dropping bridge cos floor below 0.05 produces random keyword coincidences.",
+        tests: "apps/web/__tests__/feed.test.ts ('split related articles chronologically') & classifier.test.ts",
+        safeRange: "Lineage floor: 0.12–0.18 · Bridge cos floor: 0.06–0.12 · Keep time-invariant"
+      },
+      {
+        id: "cap",
+        name: "Per-Source Diversity Cap (1 in top 10, 2 in top 24)",
+        file: "apps/web/src/lib/feed.ts (rankPosts & rankPopularPosts)",
+        risk: "Relaxing top-10 cap lets a freshly ingested 20-item RSS batch flood the first screen with a single publisher.",
+        tests: "apps/web/__tests__/feed.test.ts → 'enforce strict 1-per-source cap in top 10'",
+        safeRange: "Keep top-10 cap = 1 across For You, Daily Briefing, and Popular"
+      }
+    ];
+
+    const modSelect = document.getElementById("modSelect");
+    modSelect.innerHTML = MODS.map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
+    function renderMod() {
+      const m = MODS.find((x) => x.id === modSelect.value) || MODS[0];
+      document.getElementById("modDetail").innerHTML = `
+        <div><span class="mono text-sky-400 font-semibold">Target File:</span> <code class="mono">${m.file}</code></div>
+        <div><span class="mono text-rose-400 font-semibold">Coupling &amp; Regression Risk:</span><p class="mt-1 text-[var(--muted-foreground,#94a3b8)] leading-relaxed">${m.risk}</p></div>
+        <div><span class="mono text-emerald-400 font-semibold">Safe Operating Envelope:</span><p class="mt-1 mono text-emerald-300">${m.safeRange}</p></div>
+        <div><span class="mono text-amber-400 font-semibold">Required Unit Tests:</span><p class="mt-1 mono text-slate-300">${m.tests}</p></div>
+      `;
+    }
+    modSelect.addEventListener("change", renderMod);
+    renderMod();
+
+    const CHECKS = [
+      "Add/update failing unit test reproducing the ranking/lineage nuance first",
+      "Keep scoring functions pure & deterministic (explicit now: Date argument)",
+      "Verify engineering === research parity & top-10 source cap = 1",
+      "Update docs/internal/SYSTEM_DESIGN.md + system-design-interactive.html",
+      "Update docs/internal/ALGORITHMS_AND_IP.md & DECISIONS_AND_TRADEOFFS.md",
+      "Update docs/internal/DEVLOG.md (and zero-IP CHANGELOG.md if user-facing)",
+      "Run pnpm run verify (29+ tests, tsc, IP & SW hygiene) & pnpm build"
+    ];
+    const checkState = new Array(CHECKS.length).fill(false);
+    function renderChecks() {
+      document.getElementById("modChecklist").innerHTML = CHECKS.map((text, i) => `
+        <label class="flex items-start gap-2.5 subpanel p-2.5 cursor-pointer">
+          <input type="checkbox" data-ci="${i}" ${checkState[i] ? "checked" : ""} class="mt-0.5" />
+          <span class="${checkState[i] ? "line-through opacity-60" : ""}">${text}</span>
+        </label>
+      `).join("");
+      document.querySelectorAll("[data-ci]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          checkState[Number(cb.dataset.ci)] = cb.checked;
+          renderChecks();
+        });
+      });
+      const done = checkState.filter(Boolean).length;
+      document.getElementById("modProgress").textContent = `Protocol Progress: ${done} / ${CHECKS.length} checks complete`;
+    }
+    renderChecks();
+  </script>
+</body>
+</html>

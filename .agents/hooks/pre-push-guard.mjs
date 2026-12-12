@@ -50,13 +50,29 @@ try {
   const touchedCode = changedFiles.some(
     (f) => f.startsWith("apps/") || f.startsWith("packages/")
   );
+  const touchedBackendOrAlgo = changedFiles.some(
+    (f) =>
+      f.startsWith("packages/db/") ||
+      f.startsWith("packages/ingest/") ||
+      f.startsWith("apps/web/src/lib/") ||
+      f.startsWith("apps/web/src/app/api/")
+  );
   const touchedDevlog = changedFiles.includes("docs/internal/DEVLOG.md");
+  const touchedSystemDesign = changedFiles.includes("docs/internal/SYSTEM_DESIGN.md");
 
   if (touchedCode && !touchedDevlog) {
     respond({
       decision: "deny",
       reason:
-        "Push blocked by CoreFeed pre-push guard: code under apps/ or packages/ changed, but docs/internal/DEVLOG.md was not updated in the commits being pushed. Update docs/internal/DEVLOG.md (and DECISIONS_AND_TRADEOFFS.md / ARCHITECTURE.md / ALGORITHMS_AND_IP.md / CHANGELOG.md / releases.ts if applicable), commit, and retry.",
+        "Push blocked by CoreFeed pre-push guard: code under apps/ or packages/ changed, but docs/internal/DEVLOG.md was not updated in the commits being pushed. Update docs/internal/DEVLOG.md (and SYSTEM_DESIGN.md / DECISIONS_AND_TRADEOFFS.md / ARCHITECTURE.md / ALGORITHMS_AND_IP.md / CHANGELOG.md / releases.ts if applicable), commit, and retry.",
+    });
+  }
+
+  if (touchedBackendOrAlgo && !touchedSystemDesign) {
+    respond({
+      decision: "deny",
+      reason:
+        "Push blocked by CoreFeed pre-push guard: backend, schema, API, security, or algorithm code changed (packages/db, packages/ingest, apps/web/src/lib, or apps/web/src/app/api), but docs/internal/SYSTEM_DESIGN.md was not updated. Reflect the update in docs/internal/SYSTEM_DESIGN.md (and docs/internal/system-design-interactive.html if formulas/weights/diagrams changed), commit, and retry.",
     });
   }
 

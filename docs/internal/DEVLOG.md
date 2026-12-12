@@ -6,6 +6,11 @@
 
 ## Engineering & Bug Fix Log
 
+### 2026-12-12 — Engineering System Design Doc & Interactive Explorer (`CF-SDD-001`)
+* Added private developer-only `docs/internal/SYSTEM_DESIGN.md` covering end-to-end backend topology, ER schema & index invariants, tiered HTTP 304 + license-aware ingestion pipeline, exact verified weights/nuances for Classifier, TF-IDF, Content Signal, Feed Ranker, Temporal Lineage, Search, and XP Economy, a 6-step Safe Algorithm Modification Playbook with parameter coupling matrix, and a full Security Threat Model.
+* Added private interactive HTML companion `docs/internal/system-design-interactive.html` with clickable architecture topology inspector, live Feed Ranking & Content Signal simulator (with SVG freshness decay curve & preset scenarios), Temporal Lineage track router, filterable Security Threat Matrix, and interactive Weight Modification Impact Checker.
+* Wired `docs/internal/SYSTEM_DESIGN.md` enforcement directly into `AGENTS.md`, `CLAUDE.md`, `.agents/hooks/pre-push-guard.mjs`, `.githooks/pre-push` (automatically blocks pushes touching `packages/db`, `packages/ingest`, `apps/web/src/lib`, or `apps/web/src/app/api` if `SYSTEM_DESIGN.md` is not updated), and `scripts/verify-all.sh` (blocks accidental placement in `apps/web/public/`).
+
 ### 2026-12-12 — v1.5.0 (Linear/Vercel Obsidian Glass Redesign, 3-Voice Typography & 60fps 3D Spatial Motion)
 * **Typography & Token Architecture (`layout.tsx`, `tailwind.config.ts`, `globals.css`, `ThemeProvider.tsx`)**:
   * Replaced single-font `Inter` with a reworked 3-voice self-hosted `next/font/google` stack: **`Space Grotesk`** (`--font-display`, tight `-0.032em` tracking + `text-wrap: balance`), **`Plus Jakarta Sans`** (`--font-sans`), and **`JetBrains Mono`** (`--font-mono`, `tabular-nums`), with fluid `clamp()` display scaling and Astryx-inspired semantic CSS tokens (`--cf-*`) + CSS `linear()` spring easing.
